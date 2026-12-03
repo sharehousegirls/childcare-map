@@ -24,14 +24,14 @@ jobs:
           import urllib.request
           import xml.etree.ElementTree as ET
 
-          endpoint = "http://api.childcare.go.kr/mediate/rest/cpmsapi003/cpmsapi003/request"
+          endpoint = "https://api.childcare.go.kr/mediate/rest/cpmsapi003/cpmsapi003/request"
           key = os.environ.get("API_SERVICE_KEY", "").strip()
           if not key:
               print("RESULT: BLOCKED - GitHub Secret API_SERVICE_KEY is empty or unavailable.")
               sys.exit(1)
 
-          # The key is sent only in the HTTPS-independent provider request query;
-          # never print the constructed URL, query string, key, or raw response.
+          # Require HTTPS so the API key is not transmitted in plaintext.
+          # Never print the constructed URL, query string, key, or raw response.
           query = urllib.parse.urlencode({"serviceKey": key})
           request = urllib.request.Request(
               endpoint + "?" + query,
