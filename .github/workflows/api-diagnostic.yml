@@ -1,0 +1,102 @@
+name: Childcare API connection diagnostic
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check API authentication and inspect response structure
+        env:
+          API_SERVICE_KEY: ${{ secrets.API_SERVICE_KEY }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+          import xml.etree.ElementTree as ET
+
+          endpoint = "http://api.childcare.go.kr/mediate/rest/cpmsapi003/cpmsapi003/request"
+          key = os.environ.get("API_SERVICE_KEY", "").strip()
+          if not key:
+              print("RESULT: BLOCKED - GitHub Secret API_SERVICE_KEY is empty or unavailable.")
+              sys.exit(1)
+
+          # The key is sent only in the HTTPS-independent provider request query;
+          # never print the constructed URL, query string, key, or raw response.
+          query = urllib.parse.urlencode({"serviceKey": key})
+          request = urllib.request.Request(
+              endpoint + "?" + query,
+              headers={"Accept": "application/xml, text/xml, */*"},
+              method="GET",
+          )
+
+          try:
+              with urllib.request.urlopen(request, timeout=25) as response:
+                  status = response.status
+                  content_type = response.headers.get("Content-Type", "")
+                  body = response.read(2_000_001)
+          except urllib.error.HTTPError as exc:
+              print(f"HTTP_STATUS: {exc.code}")
+              print("RESULT: HTTP error. Response body and request URL intentionally suppressed.")
+              sys.exit(1)
+          except Exception as exc:
+              # Do not print exception text: URL-bearing exceptions can disclose credentials.
+              print(f"RESULT: CONNECTION_ERROR ({type(exc).__name__}); details suppressed.")
+              sys.exit(1)
+
+          if len(body) > 2_000_000:
+              print(f"HTTP_STATUS: {status}")
+              print("RESULT: RESPONSE_TOO_LARGE - inspection limited to 2 MB.")
+              sys.exit(1)
+
+          print(f"HTTP_STATUS: {status}")
+          print(f"CONTENT_TYPE: {content_type or 'not supplied'}")
+          if not body.strip():
+              print("RESULT: EMPTY_RESPONSE")
+              sys.exit(1)
+
+          try:
+              root = ET.fromstring(body)
+              print(f"FORMAT: XML")
+              print(f"ROOT_ELEMENT: {root.tag}")
+
+              def inspect(node, depth=0):
+                  if depth >= 4:
+                      return
+                  children = list(node)
+                  if not children:
+                      return
+                  counts = {}
+                  for child in children:
+                      counts[child.tag] = counts.get(child.tag, 0) + 1
+                  summary = ", ".join(
+                      f"{name} (x{count})" if count > 1 else name
+                      for name, count in counts.items()
+                  )
+                  print(f"XML_CHILDREN_DEPTH_{depth + 1}: {summary[:1200]}")
+                  # Inspect the first branch only; emit element names, never values.
+                  inspect(children[0], depth + 1)
+
+              inspect(root)
+              elements = list(root.iter())
+              print(f"XML_ELEMENT_COUNT: {len(elements)}")
+              if status == 200:
+                  print("RESULT: HTTP request succeeded; XML structure inspected.")
+                  print("NOTE: HTTP 200 does not by itself prove API authentication or data availability.")
+              else:
+                  print("RESULT: Non-success HTTP status.")
+                  sys.exit(1)
+          except ET.ParseError:
+              print("FORMAT: NOT_VALID_XML")
+              print("RESULT: Response was not parseable XML; response content intentionally suppressed.")
+              sys.exit(1)
+          PY
