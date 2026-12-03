@@ -69,6 +69,19 @@ jobs:
               print(f"FORMAT: XML")
               print(f"ROOT_ELEMENT: {root.tag}")
 
+              # If the provider returned an error envelope, expose only its
+              # short error code/message so the request can be corrected.
+              # Never emit raw XML, record values, keys, or request URLs.
+              error_code = next((n.text for n in root.iter() if n.tag.lower() == "errcode" and n.text), None)
+              error_message = next((n.text for n in root.iter() if n.tag.lower() == "errmsg" and n.text), None)
+              if error_code is not None:
+                  print(f"API_ERROR_CODE: {error_code[:80]}")
+              if error_message is not None:
+                  safe_message = error_message.replace(key, "[REDACTED]") if key else error_message
+                  safe_message = safe_message.replace(endpoint, "[ENDPOINT]")
+                  safe_message = " ".join(safe_message.split())[:240]
+                  print(f"API_ERROR_MESSAGE: {safe_message}")
+
               def inspect(node, depth=0):
                   if depth >= 4:
                       return
