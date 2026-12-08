@@ -36,6 +36,12 @@ const saveRegionButton=document.querySelector("#saveRegionButton"),savedRegionSt
 const savedFacilityStatus=document.querySelector("#savedFacilityStatus"),savedFacilityList=document.querySelector("#savedFacilityList");
 let focusedFacilityId=null;
 let facilityMap=null,markerLayer=null;
+// "No waitlist": a reported 0, or (live data) a normally operating facility whose provider
+// sent no waitlist values at all. The live API never reports a total of 0 (min is 1 across
+// 4,241 records) and omits every age field for these facilities, so the blank is shown as
+// "대기 기록 없음" — the stored value stays null, it is not rewritten as 0.
+function isNoRecord(f){return liveData&&f.waiting==null&&f.status==="정상"&&(!Array.isArray(f.ages)||f.ages.every(v=>v==null));}
+function isNoWait(f){return f.waiting===0||isNoRecord(f);}
 function num(v){if(v==null||v==="")return null;const n=Number(String(v).replace(/,/g,""));return Number.isFinite(n)?n:null;}
 function escapeHtml(value){return String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");}
 function mapApiRows(rows){return rows.map(r=>{const ages=[r.wait_0,r.wait_1,r.wait_2,r.wait_3,r.wait_4,r.wait_5,r.wait_6_plus].map(num);let waiting=num(r.wait_total);if(waiting===null&&ages.every(v=>v!==null))waiting=ages.reduce((a,b)=>a+b,0);return{name:String(r.name||"이름 미확인 시설"),region:[r.sido,r.sigungu].filter(Boolean).map(String).join(" ")||"지역 미분류",sido:String(r.sido||""),type:String(r.type||"유형 미확인"),address:String(r.address||"주소 미확인"),waiting,capacity:num(r.capacity),enrolled:num(r.enrolled),facilityId:r.facility_id==null?null:String(r.facility_id).trim()||null,ages,status:r.status==null?"":String(r.status),latitude:num(r.latitude),longitude:num(r.longitude),dataDate:r.data_date==null?"":String(r.data_date)};});}
@@ -98,7 +104,7 @@ function renderFacilities(){
   if(focusedFacilityId)rows=rows.filter(f=>String(f.facilityId||"")===focusedFacilityId);
   if(q)rows=rows.filter(f=>String(f.name||"").toLowerCase().includes(q));
   if(type!=="all")rows=rows.filter(f=>f.type===type);
-  if(zero)rows=rows.filter(f=>f.waiting===0);
+  if(zero)rows=rows.filter(isNoWait);
   facilityList.replaceChildren();
   if(!rows.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="조건에 맞는 시설이 없습니다.";facilityList.append(empty);return;}
   const saved=readSavedFacilities();
@@ -122,8 +128,8 @@ function renderFacilities(){
       f.ages.forEach((v,i)=>{const cell=document.createElement("div");cell.className="age-cell"+(v>0?" has-wait":"");const l=document.createElement("small");l.textContent=labels[i];const n=document.createElement("strong");n.textContent=v==null?"-":Number(v).toLocaleString();cell.append(l,n);grid.append(cell);});
       ageBox.append(grid);details.append(ageBox);
     }
-    const badge=document.createElement("span");badge.className="facility-badge"+(f.waiting===0?" zero":"");
-    badge.textContent=f.waiting==null?(liveData?"대기 정보 없음":"대기 확인 불가"):(liveData?"대기 "+Number(f.waiting).toLocaleString()+"명":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
+    const badge=document.createElement("span");badge.className="facility-badge"+(isNoWait(f)?" zero":"");
+    badge.textContent=f.waiting==null?(isNoRecord(f)?"대기 기록 없음":liveData?"대기 정보 없음":"대기 확인 불가"):(liveData?"대기 "+Number(f.waiting).toLocaleString()+"명":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
     const save=document.createElement("button");save.type="button";save.className="saved-facility-save";
     const facilityId=typeof f.facilityId==="string"?f.facilityId.trim():"";
     const isSaved=facilityId&&saved.some(item=>item.facilityId===facilityId);
@@ -156,7 +162,7 @@ function renderFacilities(){
 }
 async function tryLoadLive(){try{const res=await fetch("data/facilities.json",{cache:"no-store"});if(!res.ok)throw Error("Data HTTP "+res.status);const data=await res.json();if(data.source!=="official_api"||!Array.isArray(data.facilities))throw Error("Unexpected data payload");if(!Number.isInteger(data.count)||data.count!==data.facilities.length)throw Error("Record count does not match facilities");const mapped=mapApiRows(data.facilities);if(!mapped.length)throw Error("No usable facility records");facilities=mapped;regions=buildRegions(mapped);liveMeta=data.meta&&typeof data.meta==="object"?data.meta:null;liveData=true;liveError="";}catch(e){liveData=false;liveError=e.message||String(e);liveMeta=null;facilities=DEMO_FACILITIES;regions=DEMO_REGIONS;}populateRegions();render();}
 function showSavedSearchStatus(message,isError=false){savedSearchStatus.textContent=message;savedSearchStatus.className="saved-search-status"+(isError?" error":"");}
-function savedSearchDescription(item){return [selectionLabel(item.region),item.query||"시설명 전체",item.type==="all"?"전체 유형":item.type,item.zeroWait?"대기 0명":"전체 대기"].join(" · ");}
+function savedSearchDescription(item){return [selectionLabel(item.region),item.query||"시설명 전체",item.type==="all"?"전체 유형":item.type,item.zeroWait?"대기 없음":"전체 대기"].join(" · ");}
 function createSavedSearchId(){try{if(typeof crypto!=="undefined"&&crypto.randomUUID)return crypto.randomUUID();}catch{}return Date.now()+"-"+Math.random().toString(36).slice(2,10);}
 function renderSavedSearches(){savedSearchList.replaceChildren();const items=readSavedSearches();if(!items.length){const empty=document.createElement("p");empty.className="saved-search-empty";empty.textContent="저장된 검색 조건이 없습니다.";savedSearchList.append(empty);return;}items.forEach(item=>{const row=document.createElement("article");row.className="saved-search-item";const info=document.createElement("div");info.className="saved-search-info";const name=document.createElement("strong");name.textContent=item.name;const meta=document.createElement("small");meta.textContent=savedSearchDescription(item);info.append(name,meta);const actions=document.createElement("div");actions.className="saved-search-actions";const load=document.createElement("button");load.type="button";load.className="saved-search-load";load.textContent="불러오기";load.dataset.loadSavedSearch=item.id;load.setAttribute("aria-label",item.name+" 검색 조건 불러오기");const remove=document.createElement("button");remove.type="button";remove.className="saved-search-delete";remove.textContent="삭제";remove.dataset.deleteSavedSearch=item.id;remove.setAttribute("aria-label",item.name+" 검색 조건 삭제");actions.append(load,remove);row.append(info,actions);savedSearchList.append(row);});}
 function applySavedSearch(item){const regionExists=[...regionSelect.options].some(option=>option.value===item.region);regionSelect.value=regionExists?item.region:"all";facilitySearch.value=item.query;typeFilter.value=[...typeFilter.options].some(option=>option.value===item.type)?item.type:"all";zeroFilter.checked=item.zeroWait;render();showSavedSearchStatus(regionExists?"저장된 검색 조건을 적용했습니다.":"저장된 지역을 찾을 수 없어 전체 지역으로 적용했습니다.",!regionExists);}

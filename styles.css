@@ -99,3 +99,13 @@ footer{flex-wrap:wrap;gap:6px}
 .filters .toggle{justify-self:start;cursor:pointer}
 .filters .toggle input{width:20px;height:20px;padding:0;margin:0;flex-shrink:0}
 @media(max-width:520px){.facility-head{flex-direction:column}.facility-actions{width:100%}.facility-actions .saved-facility-save{flex:1}}
+/* '대기 없음' toggle chip (checkbox visually inside the chip) */
+.toggle-chip{position:relative;display:inline-flex;justify-self:start;cursor:pointer}
+.toggle-chip input{position:absolute;opacity:0;width:1px;height:1px}
+.toggle-chip span{display:inline-flex;align-items:center;gap:6px;padding:11px 16px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);font-size:14px;font-weight:700;white-space:nowrap}
+.toggle-chip span::before{content:"";width:16px;height:16px;border:2px solid #94a3b8;border-radius:5px;box-sizing:border-box}
+.toggle-chip input:checked+span{background:#eafaf3;border-color:var(--green);color:var(--green)}
+.toggle-chip input:checked+span::before{content:"✓";border-color:var(--green);background:var(--green);color:#fff;font-size:11px;line-height:12px;text-align:center}
+.toggle-chip input:focus-visible+span{outline:3px solid #2563eb;outline-offset:2px}
+.filters .toggle-chip{grid-column:auto}
+@media(max-width:800px){.filters .toggle-chip{grid-column:1/-1}}
