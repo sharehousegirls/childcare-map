@@ -6,7 +6,7 @@
   <meta name="description" content="지역별 어린이집 정보와 입소 대기 현황을 살펴보는 데이터 지도 서비스">
   <title>어린이집 지도 | 지역별 입소 대기 현황</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=20261208-5">
 </head>
 <body>
   <header class="topbar">
@@ -60,7 +60,7 @@
       <div id="about" class="about section">
         <h2>서비스 안내</h2>
         <p>공공데이터(한국사회보장정보원 어린이집 정보공개포털)를 매일 수집해 보여줍니다. 데이터가 없는 값은 0으로 채우지 않고 '정보 없음'으로 표시합니다.</p>
-        <p>입소 대기 인원은 제공기관이 보고한 값이며, 값이 비어 있는 시설은 '대기 정보 없음'으로 표시합니다. 좌표가 시·도 범위를 벗어난 시설은 지도에서 제외하고 목록에만 표시합니다.</p>
+        <p>입소 대기 인원은 제공기관이 보고한 값이며, 제공기관이 대기 인원을 보내지 않은 시설은 '대기 없음'으로 표시합니다. 기본 화면은 운영 중(정상·재개)인 시설만 보여주며, 휴지·재개·폐지 시설은 「대기 현황」 탭의 운영 상태 필터로 따로 볼 수 있습니다. 좌표가 시·도 범위를 벗어난 시설은 지도에서 제외하고 목록에만 표시합니다.</p>
       </div>
     </section>
 
@@ -87,8 +87,9 @@
           <button id="changeRegion" type="button" class="secondary-button">지역 바꾸기</button></div>
         <div class="filters">
           <input id="facilitySearch" type="search" maxlength="100" placeholder="시설명 검색" aria-label="시설명 검색">
-          <select id="typeFilter" aria-label="시설 유형"><option value="all">모든 유형</option><option>국공립</option><option>민간</option><option>가정</option><option>직장</option></select>
-          <label class="toggle"><input id="zeroFilter" type="checkbox"> 대기 0명인 시설만 보기</label>
+          <select id="typeFilter" aria-label="시설 유형"><option value="all">모든 유형</option><option>국공립</option><option>민간</option><option>가정</option><option>직장</option><option>사회복지법인</option><option>법인·단체등</option><option>협동</option></select>
+          <select id="statusFilter" aria-label="운영 상태"><option value="operating">운영 중 (정상·재개)</option><option value="휴지">휴지</option><option value="재개">재개</option><option value="폐지">폐지</option></select>
+          <label class="toggle-chip" title="대기 인원이 없는 시설만 보기"><input id="zeroFilter" type="checkbox"><span>대기 없음</span></label>
         </div>
         <div class="facility-list" id="facilityList"></div>
       </div>
@@ -115,6 +116,6 @@
   </main>
   <footer><span>어린이집 지도 · 베타</span><span>데이터 출처: 한국사회보장정보원 어린이집 정보공개포털 · 지도 © OpenStreetMap contributors</span></footer>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=20261208-5"></script>
 </body>
 </html>

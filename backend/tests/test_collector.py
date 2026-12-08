@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.collector import build_snapshot, compact_row, parse_response, to_int, to_iso_date
+from app.collector import PUBLISHED_FIELDS, build_snapshot, compact_row, parse_response, to_columnar, to_int, to_iso_date
 
 SAMPLE = """<response><item>
 <sidoname>대구광역시</sidoname><sigunname>중구</sigunname><stcode>27110000001</stcode>
@@ -71,9 +71,9 @@ class CollectorTests(unittest.TestCase):
         closed = dict(a[0], facility_id="27110000009", status="폐지")
         results = {"27110": {"name": "중구", "status": "ok", "items": a + b + [closed]}}
         snap = build_snapshot(results, datetime(2026, 12, 8, tzinfo=timezone.utc))
-        self.assertEqual(snap["count"], 1)
+        self.assertEqual(snap["count"], 2)  # closed rows are kept for the status filter
         self.assertEqual(snap["meta"]["excluded_duplicate_id"], 1)
-        self.assertEqual(snap["meta"]["excluded_closed"], 1)
+        self.assertEqual(snap["meta"]["closed_records"], 1)
         self.assertEqual(snap["meta"]["source_data_date"], "2026-12-01")
 
 
@@ -129,6 +129,35 @@ class CollectorTests(unittest.TestCase):
         self.assertNotIn("wait_age_sum", row)
         self.assertNotIn("quality_flags", row)
         self.assertNotIn("phone", row)
+
+
+    def test_pause_dates_kept_and_closed_date_excluded(self):
+        body = ("<response><item><stcode>27110000011</stcode><crname>휴지어린이집</crname>"
+                "<crstatusname>휴지</crstatusname><crpausebegindt>20261101</crpausebegindt>"
+                "<crpauseenddt>20270228</crpauseenddt></item>"
+                "<item><stcode>27110000012</stcode><crname>폐지어린이집</crname>"
+                "<crstatusname></crstatusname><crabldt>20261130</crabldt></item></response>").encode()
+        _, items = parse_response(body, "27110")
+        self.assertEqual(items[0]["pause_begin"], "2026-11-01")
+        self.assertEqual(items[0]["pause_end"], "2027-02-28")
+        snap = build_snapshot({"27110": {"name": "중구", "status": "ok", "items": items}},
+                              datetime(2026, 12, 8, tzinfo=timezone.utc))
+        self.assertEqual(snap["count"], 2)
+        self.assertEqual(snap["meta"]["closed_records"], 1)
+
+
+    def test_columnar_output_roundtrip(self):
+        _, items = parse_response(SAMPLE)
+        snap = build_snapshot({"27110": {"name": "중구", "status": "ok", "items": items}},
+                              datetime(2026, 12, 8, tzinfo=timezone.utc))
+        pub = to_columnar(snap)
+        self.assertEqual(pub["format"], "columnar_v1")
+        self.assertNotIn("facilities", pub)
+        row = dict(zip(pub["fields"], pub["rows"][0]))
+        self.assertEqual(row["wait_total"], 18)
+        self.assertEqual(row["wait_0"], 0)
+        self.assertEqual(len(pub["rows"]), pub["count"])
+        self.assertLessEqual(len(pub["rows"][0]), len(PUBLISHED_FIELDS))
 
 
 if __name__ == "__main__":

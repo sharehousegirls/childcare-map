@@ -1,0 +1,29 @@
+name: Build nationwide sigungu codes
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install pandas pyarrow
+      - name: Fetch admdongkor index
+        run: git clone --depth 1 --filter=blob:none --sparse https://github.com/vuski/admdongkor /tmp/adm && git -C /tmp/adm sparse-checkout set dist/data
+      - run: python scripts/build_arcodes.py /tmp/adm/dist/data/_index.parquet backend/app/arcodes.json
+      - name: Commit code list if changed
+        run: |
+          git add backend/app/arcodes.json
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git config user.name "childcare-data-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update nationwide sigungu code list"
+          git push
