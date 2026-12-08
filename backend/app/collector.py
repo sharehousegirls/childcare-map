@@ -188,15 +188,27 @@ def fetch_arcode(key: str, arcode: str, timeout: int = 40) -> tuple[str | None, 
     raise RuntimeError(last_error)
 
 
+def is_placeholder(row: dict) -> bool:
+    """Development accounts return a dummy item whose fields hold column numbers
+    ("01", "02", ... ; stcode "03", crname "04"). Real stcode is 11 digits (spec)
+    and a real name is never purely numeric."""
+    fid = row.get("facility_id") or ""
+    name = row.get("name") or ""
+    return not (len(fid) == 11 and fid.isdigit()) or name.isdigit()
+
+
 def build_snapshot(results: dict[str, dict], collected_at: datetime) -> dict:
     facilities: list[dict] = []
     seen: set[str] = set()
-    duplicates = closed = missing_id = 0
+    duplicates = closed = missing_id = placeholder = 0
     for arcode, result in results.items():
         for row in result.get("items", []):
             fid = row["facility_id"]
             if not fid:
                 missing_id += 1
+                continue
+            if is_placeholder(row):
+                placeholder += 1
                 continue
             if fid in seen:
                 duplicates += 1
@@ -228,6 +240,7 @@ def build_snapshot(results: dict[str, dict], collected_at: datetime) -> dict:
             "excluded_closed": closed,
             "excluded_duplicate_id": duplicates,
             "excluded_missing_id": missing_id,
+            "excluded_placeholder": placeholder,
             "regions": {
                 arcode: {"name": r["name"], "status": r["status"], "records": len(r.get("items", []))}
                 for arcode, r in results.items()
@@ -269,7 +282,12 @@ def main(argv: list[str] | None = None) -> int:
 
     snapshot = build_snapshot(results, datetime.now(timezone.utc))
     if snapshot["count"] == 0:
-        print("FAIL: no usable records. Existing snapshot left unchanged.")
+        meta = snapshot["meta"]
+        if meta["excluded_placeholder"]:
+            print(f"FAIL: only placeholder/test records received ({meta['excluded_placeholder']}); "
+                  "a development account does not return real cpmsapi030 data. Snapshot left unchanged.")
+        else:
+            print("FAIL: no usable records. Existing snapshot left unchanged.")
         return 1
 
     out = Path(args.out)

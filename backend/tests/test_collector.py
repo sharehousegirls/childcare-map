@@ -68,13 +68,23 @@ class CollectorTests(unittest.TestCase):
     def test_snapshot_dedupes_and_excludes_closed(self):
         _, a = parse_response(SAMPLE)
         _, b = parse_response(SAMPLE)
-        closed = dict(a[0], facility_id="X", status="폐지")
+        closed = dict(a[0], facility_id="27110000009", status="폐지")
         results = {"27110": {"name": "중구", "status": "ok", "items": a + b + [closed]}}
         snap = build_snapshot(results, datetime(2026, 12, 8, tzinfo=timezone.utc))
         self.assertEqual(snap["count"], 1)
         self.assertEqual(snap["meta"]["excluded_duplicate_id"], 1)
         self.assertEqual(snap["meta"]["excluded_closed"], 1)
         self.assertEqual(snap["meta"]["source_data_date"], "2026-12-01")
+
+
+    def test_development_placeholder_record_is_rejected(self):
+        dummy = ("<response><item><sidoname>01</sidoname><sigunname>02</sigunname><stcode>03</stcode>"
+                 "<crname>04</crname><crcapat>17</crcapat></item></response>").encode()
+        _, items = parse_response(dummy)
+        snap = build_snapshot({"27110": {"name": "중구", "status": "ok", "items": items}},
+                              datetime(2026, 12, 8, tzinfo=timezone.utc))
+        self.assertEqual(snap["count"], 0)
+        self.assertEqual(snap["meta"]["excluded_placeholder"], 1)
 
 
 if __name__ == "__main__":
