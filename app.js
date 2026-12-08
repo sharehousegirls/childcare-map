@@ -6,6 +6,7 @@ import { readSavedFacilities, saveSavedFacility, removeSavedFacility } from "./s
 import { formatDataQualityDetails } from "./data-quality.mjs";
 import { formatDataFreshness } from "./data-freshness.mjs";
 import { buildSavedRegionComparison } from "./saved-region-comparison.mjs";
+import { buildRegionTree, matchesSelection, selectionLabel, sidoSelectionValue, parseSelection } from "./region-picker.mjs";
 
 // Live backend is preferred when configured; otherwise clearly labeled fictional demo.
 const DEMO_REGIONS=[
@@ -55,10 +56,12 @@ function populateRegions(){
     });
     regionSelect.append(optgroup);
   });
+  const sidos=[...new Set(facilities.map(f=>f.sido).filter(Boolean))];
+  sidos.forEach(sido=>{const o=document.createElement("option");o.value=sidoSelectionValue(sido);o.textContent=sido+" 전체";regionSelect.append(o);});
 }
 function selectedRegion(){return regionSelect.value;}
 function renderSummary(){
-  const rs=selectedRegion()==="all"?regions:regions.filter(r=>r.name===selectedRegion());
+  const rs=regions.filter(r=>matchesSelection(selectedRegion(),r.name,r.district));
   const fac=rs.reduce((s,r)=>s+r.facilities,0);
   const known=rs.reduce((s,r)=>s+(r.waitingFacilities||0),0);
   const missing=fac-known;
@@ -70,7 +73,7 @@ function renderSummary(){
     : '<div class="stat"><span>시설 수 (예시)</span><strong>'+fac.toLocaleString()+'개</strong></div><div class="stat"><span>대기 인원 (예시)</span><strong>'+demoWait.toLocaleString()+'명</strong></div>';
 }
 function renderRegions(){
-  const rs=selectedRegion()==="all"?regions:regions.filter(r=>r.name===selectedRegion());
+  const rs=regions.filter(r=>matchesSelection(selectedRegion(),r.name,r.district));
   const max=Math.max(1,...regions.map(r=>r.avg||0));
   regionCards.innerHTML=rs.map(r=>{
     const waiting=r.waiting===null?"—":r.waiting.toLocaleString();
@@ -90,7 +93,7 @@ function renderRegions(){
   }).join("");
 }
 function renderFacilities(){
-  let rows=facilities.filter(f=>selectedRegion()==="all"||f.region===selectedRegion());
+  let rows=facilities.filter(f=>matchesSelection(selectedRegion(),f.region,f.sido));
   const q=facilitySearch.value.trim().toLowerCase(),type=typeFilter.value,zero=zeroFilter.checked;
   if(focusedFacilityId)rows=rows.filter(f=>String(f.facilityId||"")===focusedFacilityId);
   if(q)rows=rows.filter(f=>String(f.name||"").toLowerCase().includes(q));
@@ -138,15 +141,15 @@ function renderFacilities(){
    dataQualityDetails.textContent="가상 데모에는 실제 기준일 품질 진단이 없습니다.";
    dataFreshnessDetails.textContent="가상 데모에는 실제 데이터 최신성 정보가 없습니다.";
  }
- renderSummary();renderRegions();renderFacilities();renderSavedRegionComparison();renderLiveLabels();renderMap();
+ renderSummary();renderRegions();renderFacilities();renderSavedRegionComparison();renderLiveLabels();renderMap();renderPicker();renderTitles();
 }
 async function tryLoadLive(){try{const res=await fetch("data/facilities.json",{cache:"no-store"});if(!res.ok)throw Error("Data HTTP "+res.status);const data=await res.json();if(data.source!=="official_api"||!Array.isArray(data.facilities))throw Error("Unexpected data payload");if(!Number.isInteger(data.count)||data.count!==data.facilities.length)throw Error("Record count does not match facilities");const mapped=mapApiRows(data.facilities);if(!mapped.length)throw Error("No usable facility records");facilities=mapped;regions=buildRegions(mapped);liveMeta=data.meta&&typeof data.meta==="object"?data.meta:null;liveData=true;liveError="";}catch(e){liveData=false;liveError=e.message||String(e);liveMeta=null;facilities=DEMO_FACILITIES;regions=DEMO_REGIONS;}populateRegions();render();}
 function showSavedSearchStatus(message,isError=false){savedSearchStatus.textContent=message;savedSearchStatus.className="saved-search-status"+(isError?" error":"");}
-function savedSearchDescription(item){return [item.region==="all"?"전체 지역":item.region,item.query||"시설명 전체",item.type==="all"?"전체 유형":item.type,item.zeroWait?"대기 0명":"전체 대기"].join(" · ");}
+function savedSearchDescription(item){return [selectionLabel(item.region),item.query||"시설명 전체",item.type==="all"?"전체 유형":item.type,item.zeroWait?"대기 0명":"전체 대기"].join(" · ");}
 function createSavedSearchId(){try{if(typeof crypto!=="undefined"&&crypto.randomUUID)return crypto.randomUUID();}catch{}return Date.now()+"-"+Math.random().toString(36).slice(2,10);}
 function renderSavedSearches(){savedSearchList.replaceChildren();const items=readSavedSearches();if(!items.length){const empty=document.createElement("p");empty.className="saved-search-empty";empty.textContent="저장된 검색 조건이 없습니다.";savedSearchList.append(empty);return;}items.forEach(item=>{const row=document.createElement("article");row.className="saved-search-item";const info=document.createElement("div");info.className="saved-search-info";const name=document.createElement("strong");name.textContent=item.name;const meta=document.createElement("small");meta.textContent=savedSearchDescription(item);info.append(name,meta);const actions=document.createElement("div");actions.className="saved-search-actions";const load=document.createElement("button");load.type="button";load.className="saved-search-load";load.textContent="불러오기";load.dataset.loadSavedSearch=item.id;load.setAttribute("aria-label",item.name+" 검색 조건 불러오기");const remove=document.createElement("button");remove.type="button";remove.className="saved-search-delete";remove.textContent="삭제";remove.dataset.deleteSavedSearch=item.id;remove.setAttribute("aria-label",item.name+" 검색 조건 삭제");actions.append(load,remove);row.append(info,actions);savedSearchList.append(row);});}
 function applySavedSearch(item){const regionExists=[...regionSelect.options].some(option=>option.value===item.region);regionSelect.value=regionExists?item.region:"all";facilitySearch.value=item.query;typeFilter.value=[...typeFilter.options].some(option=>option.value===item.type)?item.type:"all";zeroFilter.checked=item.zeroWait;render();showSavedSearchStatus(regionExists?"저장된 검색 조건을 적용했습니다.":"저장된 지역을 찾을 수 없어 전체 지역으로 적용했습니다.",!regionExists);}
-savedSearchForm.addEventListener("submit",event=>{event.preventDefault();const region=selectedRegion(),query=facilitySearch.value.trim(),type=typeFilter.value,zeroWait=zeroFilter.checked;const generatedName=[region==="all"?"전체 지역":region,query||"시설명 전체",type==="all"?"전체 유형":type,zeroWait?"대기 0명":"전체 대기"].join(" · ").slice(0,60);const item={id:createSavedSearchId(),name:savedSearchName.value.trim()||generatedName,region,query,type,zeroWait,savedAt:new Date().toISOString()};const result=saveSavedSearch(item);if(result.ok){savedSearchName.value="";renderSavedSearches();showSavedSearchStatus("검색 조건을 저장했습니다.");}else{const messages={duplicate:"같은 이름과 조건의 검색이 이미 저장되어 있습니다.",limit:"저장 한도(20개)에 도달했습니다. 기존 조건을 삭제한 후 저장하세요.", "storage-unavailable":"브라우저 저장 기능을 사용할 수 없습니다.","storage-error":"브라우저 저장 공간에 기록하지 못했습니다.","invalid":"저장 조건을 확인해주세요."};showSavedSearchStatus(messages[result.reason]||"저장하지 못했습니다.",true);}});
+savedSearchForm.addEventListener("submit",event=>{event.preventDefault();const region=selectedRegion(),query=facilitySearch.value.trim(),type=typeFilter.value,zeroWait=zeroFilter.checked;const generatedName=[selectionLabel(region),query||"시설명 전체",type==="all"?"전체 유형":type,zeroWait?"대기 0명":"전체 대기"].join(" · ").slice(0,60);const item={id:createSavedSearchId(),name:savedSearchName.value.trim()||generatedName,region,query,type,zeroWait,savedAt:new Date().toISOString()};const result=saveSavedSearch(item);if(result.ok){savedSearchName.value="";renderSavedSearches();showSavedSearchStatus("검색 조건을 저장했습니다.");}else{const messages={duplicate:"같은 이름과 조건의 검색이 이미 저장되어 있습니다.",limit:"저장 한도(20개)에 도달했습니다. 기존 조건을 삭제한 후 저장하세요.", "storage-unavailable":"브라우저 저장 기능을 사용할 수 없습니다.","storage-error":"브라우저 저장 공간에 기록하지 못했습니다.","invalid":"저장 조건을 확인해주세요."};showSavedSearchStatus(messages[result.reason]||"저장하지 못했습니다.",true);}});
 savedSearchList.addEventListener("click",event=>{const loadButton=event.target.closest("button[data-load-saved-search]");if(loadButton){const item=readSavedSearches().find(entry=>entry.id===loadButton.dataset.loadSavedSearch);if(item)applySavedSearch(item);return;}const deleteButton=event.target.closest("button[data-delete-saved-search]");if(deleteButton){const result=removeSavedSearch(deleteButton.dataset.deleteSavedSearch);renderSavedSearches();showSavedSearchStatus(result.ok?"검색 조건을 삭제했습니다.":"검색 조건을 삭제하지 못했습니다.",!result.ok);}});
 function showSavedRegionStatus(message,isError=false){savedRegionStatus.textContent=message;savedRegionStatus.className="saved-region-status"+(isError?" error":"");}
 function createSavedRegionId(){try{if(typeof crypto!=="undefined"&&crypto.randomUUID)return crypto.randomUUID();}catch{}return Date.now()+"-"+Math.random().toString(36).slice(2,10);}
@@ -209,7 +212,7 @@ function renderSavedRegions(){
   renderSavedRegionComparison();
 }
 function applySavedRegion(item){const exists=[...regionSelect.options].some(option=>option.value===item.region);if(!exists){showSavedRegionStatus("저장된 지역을 현재 데이터에서 찾을 수 없습니다.",true);return;}regionSelect.value=item.region;render();showSavedRegionStatus("저장된 관심 지역을 선택했습니다.");}
-saveRegionButton.addEventListener("click",()=>{const region=selectedRegion();if(region==="all"){showSavedRegionStatus("전체 지역은 저장할 수 없습니다. 개별 지역을 선택하세요.",true);return;}const result=saveSavedRegion({id:createSavedRegionId(),region,savedAt:new Date().toISOString()});if(result.ok){renderSavedRegions();showSavedRegionStatus("관심 지역을 저장했습니다.");}else{const messages={duplicate:"이미 저장된 관심 지역입니다.","duplicate-id":"저장 식별자가 중복되었습니다. 다시 시도하세요.",limit:"저장 한도(20개)에 도달했습니다. 기존 지역을 삭제한 후 저장하세요.","storage-unavailable":"브라우저 저장 기능을 사용할 수 없습니다.","storage-error":"브라우저 저장 공간에 기록하지 못했습니다.",invalid:"지역 정보를 확인해주세요."};showSavedRegionStatus(messages[result.reason]||"저장하지 못했습니다.",true);}});
+saveRegionButton.addEventListener("click",()=>{const region=selectedRegion();if(parseSelection(region).kind!=="region"){showSavedRegionStatus("구·군을 선택한 뒤 저장하세요.",true);return;}const result=saveSavedRegion({id:createSavedRegionId(),region,savedAt:new Date().toISOString()});if(result.ok){renderSavedRegions();showSavedRegionStatus("관심 지역을 저장했습니다.");}else{const messages={duplicate:"이미 저장된 관심 지역입니다.","duplicate-id":"저장 식별자가 중복되었습니다. 다시 시도하세요.",limit:"저장 한도(20개)에 도달했습니다. 기존 지역을 삭제한 후 저장하세요.","storage-unavailable":"브라우저 저장 기능을 사용할 수 없습니다.","storage-error":"브라우저 저장 공간에 기록하지 못했습니다.",invalid:"지역 정보를 확인해주세요."};showSavedRegionStatus(messages[result.reason]||"저장하지 못했습니다.",true);}});
 savedRegionList.addEventListener("click",event=>{const loadButton=event.target.closest("button[data-load-saved-region]");if(loadButton){const item=readSavedRegions().find(entry=>entry.id===loadButton.dataset.loadSavedRegion);if(item)applySavedRegion(item);return;}const deleteButton=event.target.closest("button[data-delete-saved-region]");if(deleteButton){const result=removeSavedRegion(deleteButton.dataset.deleteSavedRegion);renderSavedRegions();showSavedRegionStatus(result.ok?"관심 지역을 삭제했습니다.":"관심 지역을 삭제하지 못했습니다.",!result.ok);}});
 function showSavedFacilityStatus(message,isError=false){savedFacilityStatus.textContent=message;savedFacilityStatus.className="saved-facility-status"+(isError?" error":"");}
 function renderSavedFacilities(){
@@ -271,7 +274,7 @@ function renderMap(){
     markerLayer=window.L.layerGroup().addTo(facilityMap);
   }
   markerLayer.clearLayers();
-  const rows=facilities.filter(f=>selectedRegion()==="all"||f.region===selectedRegion());
+  const rows=facilities.filter(f=>matchesSelection(selectedRegion(),f.region,f.sido));
   const placed=rows.filter(f=>Number.isFinite(f.latitude)&&Number.isFinite(f.longitude));
   placed.forEach(f=>{
     const color=f.waiting==null?"#9a9a9a":f.waiting===0?"#2e9d5b":"#e0663a";
@@ -285,3 +288,50 @@ function renderMap(){
   statusMap.textContent="지도 표시 "+placed.length.toLocaleString()+"곳"+(missing?" · 좌표 없음 "+missing.toLocaleString()+"곳(목록에만 표시)":"")+" · 초록=대기 0명, 주황=대기 있음, 회색=대기 정보 없음";
   setTimeout(()=>facilityMap.invalidateSize(),0);
 }
+
+// ---- Region picker (시·도 → 구·군) and tabs ----
+function chip(label,value,count,active){const b=document.createElement("button");b.type="button";b.className="chip"+(active?" active":"");b.dataset.region=value;b.setAttribute("aria-pressed",active?"true":"false");b.textContent=label;if(count!=null){const c=document.createElement("small");c.textContent=" "+count.toLocaleString();b.append(c);}return b;}
+function renderPicker(){
+  const cityEl=document.querySelector("#cityChips"),provEl=document.querySelector("#provinceChips"),note=document.querySelector("#pickerMissingNote");
+  const block=document.querySelector("#sigunguBlock"),sigEl=document.querySelector("#sigunguChips"),sigHeading=document.querySelector("#sigunguHeading");
+  if(!cityEl)return;
+  const tree=buildRegionTree(facilities),sel=parseSelection(selectedRegion());
+  const activeSido=sel.kind==="sido"?sel.sido:sel.kind==="region"?(facilities.find(f=>f.region===sel.region)?.sido||""):"";
+  if(!tree.city.length&&!tree.province.length){regionSelect.hidden=false;cityEl.replaceChildren();provEl.replaceChildren();note.textContent="시·도 정보가 없는 예시 데이터입니다. 아래 목록에서 지역을 고르세요.";block.hidden=true;return;}
+  regionSelect.hidden=true;
+  const fill=(el,list,emptyText)=>{el.replaceChildren();if(!list.length){const p=document.createElement("span");p.className="chips-empty";p.textContent=emptyText;el.append(p);return;}list.forEach(e=>el.append(chip(e.label,sidoSelectionValue(e.sido),e.count,e.sido===activeSido)));};
+  cityEl.replaceChildren(chip("전체","all",facilities.length,sel.kind==="all"));
+  tree.city.forEach(e=>cityEl.append(chip(e.label,sidoSelectionValue(e.sido),e.count,e.sido===activeSido)));
+  fill(provEl,tree.province,"아직 수집된 도 지역이 없습니다 (준비 중)");
+  note.textContent=liveData?"현재 데이터가 수집된 지역만 표시합니다.":"";
+  const entry=[...tree.city,...tree.province].find(e=>e.sido===activeSido);
+  if(!entry){block.hidden=true;return;}
+  block.hidden=false;sigHeading.textContent=entry.sido+" 구·군";
+  sigEl.replaceChildren(chip(entry.label+" 전체",sidoSelectionValue(entry.sido),entry.count,sel.kind==="sido"));
+  entry.sigungus.forEach(g=>sigEl.append(chip(g.name,g.region,g.count,sel.kind==="region"&&sel.region===g.region)));
+}
+function renderTitles(){
+  const label=selectionLabel(selectedRegion());
+  const set=(id,t)=>{const el=document.querySelector(id);if(el)el.textContent=t;};
+  set("#homeRegionTitle",label);set("#waitlistTitle",label+" 어린이집 대기 현황");set("#compareTitle",label==="전체 지역"?"지역별 비교":label+" 지역별 비교");
+}
+function selectRegion(value){
+  const exists=[...regionSelect.options].some(o=>o.value===value);
+  regionSelect.value=exists?value:"all";focusedFacilityId=null;render();
+}
+document.querySelector(".picker")?.addEventListener("click",event=>{const b=event.target.closest("button[data-region]");if(b)selectRegion(b.dataset.region);});
+const TABS=["home","compare","waitlist"];
+function showTab(name,focus=false){
+  if(!TABS.includes(name))name="home";
+  TABS.forEach(t=>{const tab=document.querySelector("#tab-"+t),panel=document.querySelector("#panel-"+t);const on=t===name;
+    tab.setAttribute("aria-selected",on?"true":"false");tab.tabIndex=on?0:-1;tab.classList.toggle("active",on);panel.hidden=!on;if(on&&focus)tab.focus();});
+  if(name==="home"&&facilityMap)setTimeout(()=>facilityMap.invalidateSize(),0);
+  try{history.replaceState(null,"","#"+name);}catch{}
+}
+document.querySelector(".tabbar")?.addEventListener("click",event=>{const b=event.target.closest("button[data-tab]");if(b){showTab(b.dataset.tab);window.scrollTo({top:0});}});
+document.querySelector(".tabbar")?.addEventListener("keydown",event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;event.preventDefault();
+  const cur=TABS.indexOf(document.querySelector(".tabbar [aria-selected=true]")?.dataset.tab||"home");
+  const next=event.key==="Home"?0:event.key==="End"?TABS.length-1:(cur+(event.key==="ArrowRight"?1:-1)+TABS.length)%TABS.length;showTab(TABS[next],true);});
+document.querySelector("#goWaitlist")?.addEventListener("click",()=>{showTab("waitlist");window.scrollTo({top:0});});
+document.querySelector("#changeRegion")?.addEventListener("click",()=>{showTab("home");window.scrollTo({top:0});});
+showTab((typeof location!=="undefined"&&location.hash||"").replace("#","")||"home");

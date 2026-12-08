@@ -54,3 +54,28 @@
 .map-popup strong{display:block;margin-bottom:4px}
 .map-popup span{display:block;font-size:13px;color:#555}
 @media (max-width:700px){.facility-map{height:320px}}
+
+/* Tabs (우리 동네 / 동네 비교 / 대기 현황) */
+.topbar{position:static}
+.tabbar{position:sticky;top:0;z-index:6;display:flex;gap:6px;padding:8px max(5vw,24px);background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabbar button{flex:1;min-width:max-content;border:0;border-radius:10px;padding:11px 14px;background:transparent;color:var(--muted);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.tabbar button.active,.tabbar button[aria-selected=true]{background:#eef5ff;color:var(--accent)}
+.status-strip{padding:10px max(5vw,24px) 0}
+.status-strip .data-status{margin:0}
+.status-strip .account-notice{margin:8px 0 0}
+.tab-panel .section{padding:22px max(5vw,24px)}
+.tab-panel .section-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+/* Region picker */
+.picker{display:grid;gap:14px}
+.picker-group h3{margin:0 0 8px;font-size:14px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;color:var(--ink);cursor:pointer}
+.chip small{color:var(--muted);font-weight:500;font-size:12px}
+.chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip.active small{color:#dbe8ff}
+.chips-empty,.picker-note{color:var(--muted);font-size:13px;margin:0}
+.primary-button,.secondary-button{border-radius:10px;padding:10px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.primary-button{border:0;background:var(--accent);color:#fff}
+.secondary-button{border:1px solid var(--line);background:#fff;color:var(--ink)}
+footer{flex-wrap:wrap;gap:6px}
+@media(max-width:520px){.tabbar button{font-size:14px;padding:10px 8px}.primary-button{width:100%}}
