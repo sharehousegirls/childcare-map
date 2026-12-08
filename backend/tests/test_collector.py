@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.collector import build_snapshot, parse_response, to_int, to_iso_date
+from app.collector import build_snapshot, compact_row, parse_response, to_int, to_iso_date
 
 SAMPLE = """<response><item>
 <sidoname>대구광역시</sidoname><sigunname>중구</sigunname><stcode>27110000001</stcode>
@@ -103,6 +103,32 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(snap["count"], 1)
         self.assertEqual(snap["service"], "cpmsapi021")
         self.assertNotIn("wait_total", snap["meta"]["fields_available"])
+
+
+    def test_coordinates_outside_own_sido_are_dropped(self):
+        body = ("<response><item><sidoname>대구광역시</sidoname><sigunname>동구</sigunname>"
+                "<stcode>27140000001</stcode><crname>동구어린이집</crname>"
+                "<la>37.5665</la><lo>126.978</lo></item>"
+                "<item><sidoname>서울특별시</sidoname><sigunname>은평구</sigunname>"
+                "<stcode>11380000001</stcode><crname>은평어린이집</crname>"
+                "<la>38.2736</la><lo>126.1235</lo></item>"
+                "<item><sidoname>서울특별시</sidoname><sigunname>중구</sigunname>"
+                "<stcode>11140000001</stcode><crname>중구어린이집</crname>"
+                "<la>37.5665</la><lo>126.978</lo></item></response>").encode()
+        _, items = parse_response(body)
+        self.assertIsNone(items[0]["latitude"])
+        self.assertIn("coordinate_default_placeholder", items[0]["quality_flags"])
+        self.assertIsNone(items[1]["latitude"])
+        self.assertIn("coordinate_outside_sido", items[1]["quality_flags"])
+        self.assertAlmostEqual(items[2]["latitude"], 37.5665)  # a real Seoul point is kept
+
+    def test_compact_row_drops_nulls_but_keeps_zero(self):
+        _, items = parse_response(SAMPLE)
+        row = compact_row(items[0])
+        self.assertEqual(row["wait_0"], 0)
+        self.assertNotIn("wait_age_sum", row)
+        self.assertNotIn("quality_flags", row)
+        self.assertNotIn("phone", row)
 
 
 if __name__ == "__main__":
