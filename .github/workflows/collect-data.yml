@@ -44,9 +44,11 @@ jobs:
           git clone --depth 1 --filter=blob:none --sparse https://github.com/vuski/admdongkor /tmp/adm
           git -C /tmp/adm sparse-checkout set ver20261001
           python scripts/assign_dong.py data/facilities.json /tmp/adm/ver20261001/HangJeongDong_ver20261001.geojson
+      - name: Split into index + per-sido files (fast first load)
+        run: python scripts/split_by_sido.py data/facilities.json data
       - name: Commit snapshot if changed
         run: |
-          git add data/facilities.json backend/app/arcodes.json
+          git add data/facilities.json data/index.json data/sido backend/app/arcodes.json
           if git diff --cached --quiet; then
             echo "No data change."
             exit 0

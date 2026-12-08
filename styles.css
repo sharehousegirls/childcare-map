@@ -151,3 +151,8 @@ a.secondary-button{display:inline-block;text-decoration:none}
 
 #etcGuide{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:800px){#etcGuide{grid-template-columns:1fr}}
+/* 내 주변 + 공유 */
+.nearby-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:4px}
+.nearby-radius{width:auto;padding:9px 10px}
+.nearby-status{font-size:13px;color:var(--accent);font-weight:700}
+.heading-actions{display:flex;gap:8px;flex-wrap:wrap}

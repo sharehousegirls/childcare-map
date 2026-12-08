@@ -3,10 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="지역별 어린이집 정보와 입소 대기 현황을 살펴보는 데이터 지도 서비스">
+  <meta name="description" content="전국 어린이집의 연령별 입소 대기 인원·정원·현원을 시·도, 구·군, 읍·면·동별로 비교하는 지도 서비스. 공공데이터 기반, 매일 갱신.">
   <title>어린이집 지도 | 지역별 입소 대기 현황</title>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="어린이집 지도">
+  <meta property="og:title" content="어린이집 지도 · 우리 동네 어린이집 대기 현황">
+  <meta property="og:description" content="전국 어린이집의 연령별 입소 대기 인원·정원·현원을 시·도, 구·군, 읍·면·동별로 한눈에 비교하세요. 공공데이터 기반, 매일 갱신.">
+  <meta property="og:url" content="https://sharehousegirls.github.io/childcare-map/">
+  <meta name="twitter:card" content="summary">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="styles.css?v=20261209-7">
+  <link rel="stylesheet" href="styles.css?v=20261209-8">
 </head>
 <body>
   <header class="topbar">
@@ -26,13 +32,22 @@
             <div id="dongBlock" class="picker-step"><h3><span class="step-no">3</span><label for="dongSelect" id="dongHeading">읍·면·동</label></h3><select id="dongSelect" class="picker-select"></select><p id="dongNote" class="chips-empty"></p></div>
           </div>
           <p id="pickerMissingNote" class="picker-note"></p>
+          <div class="nearby-bar">
+            <button id="nearbyButton" type="button" class="primary-button">📍 내 주변 어린이집</button>
+            <label class="sr-only" for="nearbyRadius">반경</label>
+            <select id="nearbyRadius" class="picker-select nearby-radius"><option value="1">1km</option><option value="2" selected>2km</option><option value="3">3km</option><option value="5">5km</option></select>
+            <button id="nearbyClear" type="button" class="secondary-button">해제</button>
+            <span id="nearbyStatus" class="nearby-status" role="status" aria-live="polite"></span>
+          </div>
+          <p class="picker-note">위치는 이 기기에서 거리 계산에만 쓰이며 저장하거나 전송하지 않습니다.</p>
           <label class="sr-only" for="regionSelect">지역 선택</label>
           <select id="regionSelect" hidden><option value="all">전체 지역</option></select>
         </div>
     </section>
     <section class="section">
       <div class="section-heading"><div><span class="eyebrow">OVERVIEW</span><h2 id="homeRegionTitle">전체 지역</h2></div>
-        <button id="goWaitlist" type="button" class="primary-button">어린이집 목록 보기 ↓</button></div>
+        <div class="heading-actions"><button id="shareButton" type="button" class="secondary-button">🔗 이 지역 링크 공유</button><button id="goWaitlist" type="button" class="primary-button">어린이집 목록 보기 ↓</button></div></div>
+      <p id="shareStatus" class="picker-note" role="status" aria-live="polite"></p>
       <div class="stats" id="summaryStats"></div>
         <p id="dataQualityDetails" class="data-quality-details" role="status" aria-live="polite">가상 데모에는 실제 기준일 품질 진단이 없습니다.</p>
         <p id="dataFreshnessDetails" class="data-freshness-details" role="status" aria-live="polite">가상 데모에는 실제 데이터 최신성 정보가 없습니다.</p>
@@ -105,6 +120,6 @@
   </main>
   <footer><span>어린이집 지도 · 베타 · <a href="etc.html">기타 안내(정보공시·위반사실)</a></span><span>데이터 출처: 한국사회보장정보원 어린이집 정보공개포털 · 행정동 경계 admdongkor(CC BY 4.0, 통계청 SGIS) · 지도 © OpenStreetMap contributors</span></footer>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script type="module" src="app.js?v=20261209-7"></script>
+  <script type="module" src="app.js?v=20261209-8"></script>
 </body>
 </html>
