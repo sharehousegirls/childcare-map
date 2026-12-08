@@ -26,5 +26,18 @@ for _, r in sgg.iterrows():
     if len(code) == 5 and code.isdigit():
         codes[code] = {"sido": str(r.get("sidonm") or "").strip(), "sigungu": str(r.get("name") or "").strip()}
 print("UNIQUE CODES:", len(codes))
+
+# The childcare system still files some facilities under older sigungu codes
+# (e.g. 여주군, 당진군), so every historical sgg code is probed too. Names come from the
+# most recent version in which each code existed; the API's own names are used for display.
+legacy = {}
+allsgg = df[df["level"].astype(str).str.lower() == "sgg"].sort_values("version_key")
+for _, r in allsgg.iterrows():
+    code = str(r["code"]).strip()[:5]
+    if len(code) == 5 and code.isdigit() and code not in codes:
+        legacy[code] = {"sido": str(r.get("sidonm") or "").strip(), "sigungu": str(r.get("name") or "").strip(),
+                        "last_seen": str(r["version_key"])}
+print("LEGACY CODES:", len(legacy))
 json.dump({"source": "admdongkor (CC BY 4.0; SGIS boundaries, KOGL Type 1)", "version": latest,
-           "codes": dict(sorted(codes.items()))}, open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+           "codes": dict(sorted(codes.items())), "legacy_codes": dict(sorted(legacy.items()))},
+          open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=0)

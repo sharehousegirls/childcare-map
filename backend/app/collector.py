@@ -64,6 +64,9 @@ def load_regions() -> dict[str, tuple[str, str]]:
     try:
         data = json.loads(ARCODES_FILE.read_text(encoding="utf-8"))
         codes = {k: (v["sido"], v["sigungu"]) for k, v in data["codes"].items()}
+        # Historical codes still used by the childcare system for some facilities.
+        for k, v in (data.get("legacy_codes") or {}).items():
+            codes.setdefault(k, (v["sido"], v["sigungu"]))
         if codes:
             return codes
     except (OSError, ValueError, KeyError, TypeError):
