@@ -2,6 +2,19 @@ name: Childcare API connection diagnostic
 
 on:
   workflow_dispatch:
+    inputs:
+      key_param:
+        description: "Name of the authentication query parameter (childcare.go.kr gateway services use 'key')"
+        required: true
+        default: "key"
+      arcode:
+        description: "Optional 5-digit sigungu code (e.g. 27110 = Daegu Jung-gu). Leave blank to omit."
+        required: false
+        default: "27110"
+      service:
+        description: "Service code path segment, e.g. cpmsapi003"
+        required: true
+        default: "cpmsapi003"
 
 permissions:
   contents: read
@@ -14,102 +27,134 @@ jobs:
       - name: Check API authentication and inspect response structure
         env:
           API_SERVICE_KEY: ${{ secrets.API_SERVICE_KEY }}
+          KEY_PARAM: ${{ inputs.key_param }}
+          ARCODE: ${{ inputs.arcode }}
+          SERVICE: ${{ inputs.service }}
         run: |
           python - <<'PY'
-          import json
           import os
+          import re
           import sys
           import urllib.error
           import urllib.parse
           import urllib.request
           import xml.etree.ElementTree as ET
 
-          endpoint = "https://api.childcare.go.kr/mediate/rest/cpmsapi003/cpmsapi003/request"
+          service = os.environ.get("SERVICE", "cpmsapi003").strip()
+          if not re.fullmatch(r"cpmsapi\d{3}", service):
+              print("RESULT: BLOCKED - service input must look like cpmsapi003.")
+              sys.exit(1)
+          key_param = os.environ.get("KEY_PARAM", "key").strip()
+          if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,40}", key_param):
+              print("RESULT: BLOCKED - key_param input is not a valid parameter name.")
+              sys.exit(1)
+          arcode = os.environ.get("ARCODE", "").strip()
+          if arcode and not re.fullmatch(r"\d{5}", arcode):
+              print("RESULT: BLOCKED - arcode must be exactly 5 digits.")
+              sys.exit(1)
+
+          endpoint = f"https://api.childcare.go.kr/mediate/rest/{service}/{service}/request"
           key = os.environ.get("API_SERVICE_KEY", "").strip()
           if not key:
               print("RESULT: BLOCKED - GitHub Secret API_SERVICE_KEY is empty or unavailable.")
               sys.exit(1)
 
+          params = {key_param: key}
+          if arcode:
+              params["arcode"] = arcode
+          # Parameter NAMES are safe to print; values (especially the key) are not.
+          print(f"SERVICE: {service}")
+          print(f"REQUEST_PARAM_NAMES: {', '.join(params)}")
+          print(f"ARCODE: {arcode or '(omitted)'}")
+
           # Require HTTPS so the API key is not transmitted in plaintext.
           # Never print the constructed URL, query string, key, or raw response.
-          query = urllib.parse.urlencode({"serviceKey": key})
           request = urllib.request.Request(
-              endpoint + "?" + query,
+              endpoint + "?" + urllib.parse.urlencode(params),
               headers={"Accept": "application/xml, text/xml, */*"},
               method="GET",
           )
 
           try:
-              with urllib.request.urlopen(request, timeout=25) as response:
+              with urllib.request.urlopen(request, timeout=40) as response:
                   status = response.status
                   content_type = response.headers.get("Content-Type", "")
-                  body = response.read(2_000_001)
+                  body = response.read(5_000_001)
           except urllib.error.HTTPError as exc:
               print(f"HTTP_STATUS: {exc.code}")
-              print("RESULT: HTTP error. Response body and request URL intentionally suppressed.")
+              print("RESULT: FAIL - HTTP error. Response body and request URL intentionally suppressed.")
               sys.exit(1)
           except Exception as exc:
               # Do not print exception text: URL-bearing exceptions can disclose credentials.
-              print(f"RESULT: CONNECTION_ERROR ({type(exc).__name__}); details suppressed.")
-              sys.exit(1)
-
-          if len(body) > 2_000_000:
-              print(f"HTTP_STATUS: {status}")
-              print("RESULT: RESPONSE_TOO_LARGE - inspection limited to 2 MB.")
+              print(f"RESULT: FAIL - CONNECTION_ERROR ({type(exc).__name__}); details suppressed.")
               sys.exit(1)
 
           print(f"HTTP_STATUS: {status}")
           print(f"CONTENT_TYPE: {content_type or 'not supplied'}")
+          if len(body) > 5_000_000:
+              print("RESULT: FAIL - RESPONSE_TOO_LARGE (inspection limited to 5 MB).")
+              sys.exit(1)
           if not body.strip():
-              print("RESULT: EMPTY_RESPONSE")
+              print("RESULT: FAIL - EMPTY_RESPONSE")
               sys.exit(1)
 
           try:
               root = ET.fromstring(body)
-              print(f"FORMAT: XML")
-              print(f"ROOT_ELEMENT: {root.tag}")
-
-              # If the provider returned an error envelope, expose only its
-              # short error code/message so the request can be corrected.
-              # Never emit raw XML, record values, keys, or request URLs.
-              error_code = next((n.text for n in root.iter() if n.tag.lower() == "errcode" and n.text), None)
-              error_message = next((n.text for n in root.iter() if n.tag.lower() == "errmsg" and n.text), None)
-              if error_code is not None:
-                  print(f"API_ERROR_CODE: {error_code[:80]}")
-              if error_message is not None:
-                  safe_message = error_message.replace(key, "[REDACTED]") if key else error_message
-                  safe_message = safe_message.replace(endpoint, "[ENDPOINT]")
-                  safe_message = " ".join(safe_message.split())[:240]
-                  print(f"API_ERROR_MESSAGE: {safe_message}")
-
-              def inspect(node, depth=0):
-                  if depth >= 4:
-                      return
-                  children = list(node)
-                  if not children:
-                      return
-                  counts = {}
-                  for child in children:
-                      counts[child.tag] = counts.get(child.tag, 0) + 1
-                  summary = ", ".join(
-                      f"{name} (x{count})" if count > 1 else name
-                      for name, count in counts.items()
-                  )
-                  print(f"XML_CHILDREN_DEPTH_{depth + 1}: {summary[:1200]}")
-                  # Inspect the first branch only; emit element names, never values.
-                  inspect(children[0], depth + 1)
-
-              inspect(root)
-              elements = list(root.iter())
-              print(f"XML_ELEMENT_COUNT: {len(elements)}")
-              if status == 200:
-                  print("RESULT: HTTP request succeeded; XML structure inspected.")
-                  print("NOTE: HTTP 200 does not by itself prove API authentication or data availability.")
-              else:
-                  print("RESULT: Non-success HTTP status.")
-                  sys.exit(1)
           except ET.ParseError:
               print("FORMAT: NOT_VALID_XML")
-              print("RESULT: Response was not parseable XML; response content intentionally suppressed.")
+              print("RESULT: FAIL - response was not parseable XML; content suppressed.")
               sys.exit(1)
+
+          print("FORMAT: XML")
+          print(f"ROOT_ELEMENT: {root.tag}")
+
+          def first_text(tag):
+              return next((n.text for n in root.iter() if n.tag.lower() == tag and n.text), None)
+
+          error_code = first_text("errcode")
+          error_message = first_text("errmsg")
+          if error_code is not None or error_message is not None:
+              safe_message = (error_message or "").replace(key, "[REDACTED]").replace(endpoint, "[ENDPOINT]")
+              safe_message = " ".join(safe_message.split())[:240]
+              print(f"API_ERROR_CODE: {(error_code or 'none')[:80]}")
+              print(f"API_ERROR_MESSAGE: {safe_message or 'none'}")
+
+          # Structure only: element NAMES and counts, never values.
+          def inspect(node, depth=0):
+              children = list(node)
+              if depth >= 4 or not children:
+                  return
+              counts = {}
+              for child in children:
+                  counts[child.tag] = counts.get(child.tag, 0) + 1
+              summary = ", ".join(f"{n} (x{c})" if c > 1 else n for n, c in counts.items())
+              print(f"XML_CHILDREN_DEPTH_{depth + 1}: {summary[:1500]}")
+              inspect(children[0], depth + 1)
+
+          inspect(root)
+          items = [n for n in root.iter() if n.tag.lower() == "item"]
+          print(f"ITEM_RECORD_COUNT: {len(items)}")
+          if items:
+              field_names = [c.tag for c in items[0]]
+              print(f"ITEM_FIELD_NAMES: {', '.join(field_names)[:3000]}")
+              # Report how many records populate each field (counts only, no values).
+              filled = {}
+              for it in items:
+                  for c in it:
+                      if c.text and c.text.strip():
+                          filled[c.tag] = filled.get(c.tag, 0) + 1
+              coverage = ", ".join(f"{n}={filled.get(n, 0)}" for n in field_names)
+              print(f"ITEM_FIELD_FILLED_COUNTS: {coverage[:3000]}")
+
+          # An API error envelope or zero records is a FAILED data check, even with HTTP 200.
+          if status != 200:
+              print("RESULT: FAIL - non-200 HTTP status.")
+              sys.exit(1)
+          if error_code is not None and error_code.strip().upper() not in {"0", "00", "000", "INFO-000", "SUCCESS"}:
+              print("RESULT: FAIL - API returned an error envelope; no data received.")
+              sys.exit(1)
+          if not items:
+              print("RESULT: FAIL - no <item> records in response.")
+              sys.exit(1)
+          print("RESULT: PASS - API returned facility records (structure only shown above).")
           PY
