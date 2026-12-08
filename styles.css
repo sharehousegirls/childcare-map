@@ -46,3 +46,11 @@
 
 /* Consistent keyboard-only focus visibility for interactive controls. */
 :where(a,button,input,select,textarea):focus-visible{outline:3px solid #2563eb;outline-offset:2px;border-radius:4px}
+
+.facility-map{height:420px;border-radius:18px;overflow:hidden;border:1px solid #e3ddd2;background:#f3efe8}
+.map-status{margin:10px 2px 0;font-size:14px;color:#6b6257}
+.account-notice{margin:8px 2px 0;padding:10px 14px;border-radius:12px;background:#fff6e0;color:#7a5200;font-size:14px}
+.source-credit{max-width:1120px;margin:0 auto;padding:0 20px 24px;font-size:12px;color:#8a8175}
+.map-popup strong{display:block;margin-bottom:4px}
+.map-popup span{display:block;font-size:13px;color:#555}
+@media (max-width:700px){.facility-map{height:320px}}
