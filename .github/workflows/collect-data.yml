@@ -38,6 +38,11 @@ jobs:
           EXTRA=""
           if [ "${{ inputs.probe_legacy }}" = "true" ]; then EXTRA="--probe-legacy"; fi
           python backend/app/collector.py --service cpmsapi030 --out data/facilities.json --workers 4 --time-budget-min 50 $EXTRA
+      - name: Assign 행정동 from coordinates (admdongkor boundaries)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/vuski/admdongkor /tmp/adm
+          git -C /tmp/adm sparse-checkout set ver20261001
+          python scripts/assign_dong.py data/facilities.json /tmp/adm/ver20261001/HangJeongDong_ver20261001.geojson
       - name: Commit snapshot if changed
         run: |
           git add data/facilities.json backend/app/arcodes.json

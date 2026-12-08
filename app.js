@@ -6,7 +6,7 @@ import { readSavedFacilities, saveSavedFacility, removeSavedFacility } from "./s
 import { formatDataQualityDetails } from "./data-quality.mjs";
 import { formatDataFreshness } from "./data-freshness.mjs";
 import { buildSavedRegionComparison } from "./saved-region-comparison.mjs";
-import { buildRegionTree, matchesSelection, selectionLabel, sidoSelectionValue, parseSelection } from "./region-picker.mjs";
+import { buildRegionTree, matchesSelection, selectionLabel, sidoSelectionValue, dongSelectionValue, parseSelection } from "./region-picker.mjs";
 
 // Live backend is preferred when configured; otherwise clearly labeled fictional demo.
 const DEMO_REGIONS=[
@@ -52,7 +52,7 @@ function expandColumnar(data){
 }
 function num(v){if(v==null||v==="")return null;const n=Number(String(v).replace(/,/g,""));return Number.isFinite(n)?n:null;}
 function escapeHtml(value){return String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");}
-function mapApiRows(rows){return rows.map(r=>{const ages=[r.wait_0,r.wait_1,r.wait_2,r.wait_3,r.wait_4,r.wait_5,r.wait_6_plus].map(num);let waiting=num(r.wait_total);if(waiting===null&&ages.every(v=>v!==null))waiting=ages.reduce((a,b)=>a+b,0);return{name:String(r.name||"이름 미확인 시설"),region:[r.sido,r.sigungu].filter(Boolean).map(String).join(" ")||"지역 미분류",sido:String(r.sido||""),type:String(r.type||"유형 미확인"),address:String(r.address||"주소 미확인"),waiting,capacity:num(r.capacity),enrolled:num(r.enrolled),facilityId:r.facility_id==null?null:String(r.facility_id).trim()||null,ages,status:r.status==null?"":String(r.status),pauseBegin:r.pause_begin?String(r.pause_begin):"",pauseEnd:r.pause_end?String(r.pause_end):"",closedDate:r.closed_date?String(r.closed_date):"",latitude:num(r.latitude),longitude:num(r.longitude),dataDate:r.data_date==null?"":String(r.data_date)};});}
+function mapApiRows(rows){return rows.map(r=>{const ages=[r.wait_0,r.wait_1,r.wait_2,r.wait_3,r.wait_4,r.wait_5,r.wait_6_plus].map(num);let waiting=num(r.wait_total);if(waiting===null&&ages.every(v=>v!==null))waiting=ages.reduce((a,b)=>a+b,0);return{name:String(r.name||"이름 미확인 시설"),region:[r.sido,r.sigungu].filter(Boolean).map(String).join(" ")||"지역 미분류",sido:String(r.sido||""),type:String(r.type||"유형 미확인"),address:String(r.address||"주소 미확인"),waiting,capacity:num(r.capacity),enrolled:num(r.enrolled),facilityId:r.facility_id==null?null:String(r.facility_id).trim()||null,ages,status:r.status==null?"":String(r.status),pauseBegin:r.pause_begin?String(r.pause_begin):"",pauseEnd:r.pause_end?String(r.pause_end):"",closedDate:r.closed_date?String(r.closed_date):"",dong:r.dong?String(r.dong):"",latitude:num(r.latitude),longitude:num(r.longitude),dataDate:r.data_date==null?"":String(r.data_date)};});}
 function populateRegions(){
   regionSelect.replaceChildren();
   const all=document.createElement("option");
@@ -109,7 +109,7 @@ function renderRegions(){
 function renderFacilities(){
   const statusSel=statusFilter?statusFilter.value:"operating";
   const source=statusSel==="operating"?facilities:allFacilities.filter(f=>f.status===statusSel);
-  let rows=source.filter(f=>matchesSelection(selectedRegion(),f.region,f.sido));
+  let rows=source.filter(f=>matchesSelection(selectedRegion(),f.region,f.sido,f.dong||null));
   const q=facilitySearch.value.trim().toLowerCase(),type=typeFilter.value,zero=zeroFilter.checked;
   if(focusedFacilityId)rows=rows.filter(f=>String(f.facilityId||"")===focusedFacilityId);
   if(q)rows=rows.filter(f=>String(f.name||"").toLowerCase().includes(q));
@@ -303,7 +303,7 @@ function renderMap(){
     markerLayer=window.L.layerGroup().addTo(facilityMap);
   }
   markerLayer.clearLayers();
-  const rows=facilities.filter(f=>matchesSelection(selectedRegion(),f.region,f.sido));
+  const rows=facilities.filter(f=>matchesSelection(selectedRegion(),f.region,f.sido,f.dong||null));
   const placed=rows.filter(f=>Number.isFinite(f.latitude)&&Number.isFinite(f.longitude));
   placed.forEach(f=>{
     const color=f.waiting==null?"#9a9a9a":f.waiting===0?"#2e9d5b":"#e0663a";
@@ -325,8 +325,9 @@ function renderPicker(){
   const block=document.querySelector("#sigunguBlock"),sigEl=document.querySelector("#sigunguChips"),sigHeading=document.querySelector("#sigunguHeading");
   if(!cityEl)return;
   const tree=buildRegionTree(facilities),sel=parseSelection(selectedRegion());
-  const activeSido=sel.kind==="sido"?sel.sido:sel.kind==="region"?(facilities.find(f=>f.region===sel.region)?.sido||""):"";
-  if(!tree.city.length&&!tree.province.length){regionSelect.hidden=false;cityEl.replaceChildren();provEl.replaceChildren();note.textContent="시·도 정보가 없는 예시 데이터입니다. 아래 목록에서 지역을 고르세요.";block.hidden=true;return;}
+  const activeRegion=sel.kind==="region"||sel.kind==="dong"?sel.region:"";
+  const activeSido=sel.kind==="sido"?sel.sido:activeRegion?(facilities.find(f=>f.region===activeRegion)?.sido||""):"";
+  if(!tree.city.length&&!tree.province.length){const db=document.querySelector("#dongBlock");if(db)db.hidden=true;regionSelect.hidden=false;cityEl.replaceChildren();provEl.replaceChildren();note.textContent="시·도 정보가 없는 예시 데이터입니다. 아래 목록에서 지역을 고르세요.";block.hidden=true;return;}
   regionSelect.hidden=true;
   const fill=(el,list,emptyText)=>{el.replaceChildren();if(!list.length){const p=document.createElement("span");p.className="chips-empty";p.textContent=emptyText;el.append(p);return;}list.forEach(e=>el.append(chip(e.label,sidoSelectionValue(e.sido),e.count,e.sido===activeSido)));};
   cityEl.replaceChildren(chip("전체","all",facilities.length,sel.kind==="all"));
@@ -334,10 +335,19 @@ function renderPicker(){
   fill(provEl,tree.province,"아직 수집된 도 지역이 없습니다 (준비 중)");
   note.textContent=liveData?"현재 데이터가 수집된 지역만 표시합니다.":"";
   const entry=[...tree.city,...tree.province].find(e=>e.sido===activeSido);
-  if(!entry){block.hidden=true;return;}
+  if(!entry){block.hidden=true;const db=document.querySelector("#dongBlock");if(db)db.hidden=true;return;}
   block.hidden=false;sigHeading.textContent=entry.sido+" 구·군";
   sigEl.replaceChildren(chip(entry.label+" 전체",sidoSelectionValue(entry.sido),entry.count,sel.kind==="sido"));
-  entry.sigungus.forEach(g=>sigEl.append(chip(g.name,g.region,g.count,sel.kind==="region"&&sel.region===g.region)));
+  entry.sigungus.forEach(g=>sigEl.append(chip(g.name,g.region,g.count,activeRegion===g.region)));
+  const dongBlock=document.querySelector("#dongBlock"),dongEl=document.querySelector("#dongChips"),dongHeading=document.querySelector("#dongHeading");
+  if(!dongBlock)return;
+  const g=entry.sigungus.find(x=>x.region===activeRegion);
+  if(!g||!g.dongs.length){dongBlock.hidden=true;return;}
+  dongBlock.hidden=false;dongHeading.textContent=g.name+" 동";
+  dongEl.replaceChildren(chip(g.name+" 전체",g.region,g.count,sel.kind==="region"));
+  g.dongs.forEach(d=>dongEl.append(chip(d.name,dongSelectionValue(g.region,d.name),d.count,sel.kind==="dong"&&sel.dong===d.name)));
+  const unknown=g.count-g.dongs.reduce((a,d)=>a+d.count,0);
+  if(unknown>0){const n=document.createElement("span");n.className="chips-empty";n.textContent="동 미확인 "+unknown.toLocaleString()+"곳은 구 전체에서 볼 수 있습니다.";dongEl.append(n);}
 }
 function renderTitles(){
   const label=selectionLabel(selectedRegion());
@@ -345,6 +355,7 @@ function renderTitles(){
   set("#homeRegionTitle",label);set("#waitlistTitle",label+" 어린이집 대기 현황");set("#compareTitle",label==="전체 지역"?"지역별 비교":label+" 지역별 비교");
 }
 function selectRegion(value){
+  if(parseSelection(value).kind==="dong"&&![...regionSelect.options].some(o=>o.value===value)){const o=document.createElement("option");o.value=value;o.textContent=selectionLabel(value);o.dataset.dynamic="1";regionSelect.append(o);}
   const exists=[...regionSelect.options].some(o=>o.value===value);
   regionSelect.value=exists?value:"all";focusedFacilityId=null;render();
 }
