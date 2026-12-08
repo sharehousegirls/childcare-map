@@ -35,6 +35,8 @@ const facilitySearch=document.querySelector("#facilitySearch"),typeFilter=docume
 const savedSearchForm=document.querySelector("#savedSearchForm"),savedSearchName=document.querySelector("#savedSearchName"),savedSearchStatus=document.querySelector("#savedSearchStatus"),savedSearchList=document.querySelector("#savedSearchList");
 const saveRegionButton=document.querySelector("#saveRegionButton"),savedRegionStatus=document.querySelector("#savedRegionStatus"),savedRegionList=document.querySelector("#savedRegionList");
 const savedFacilityStatus=document.querySelector("#savedFacilityStatus"),savedFacilityList=document.querySelector("#savedFacilityList");
+// Saved regions/searches/facilities are on hold (needs login for cross-device use). Flip to re-enable.
+const SAVED_FEATURES_ENABLED=false;
 let focusedFacilityId=null;
 const statusFilter=document.querySelector("#statusFilter");
 let facilityMap=null,markerLayer=null;
@@ -142,7 +144,7 @@ function renderFacilities(){
     }
     const badge=document.createElement("span");badge.className="facility-badge"+(isNoWait(f)?" zero":f.waiting==null?" unknown":"");
     badge.textContent=f.waiting==null?(liveData?"대기 없음":"대기 확인 불가"):(liveData?"대기 "+Number(f.waiting).toLocaleString()+"명":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
-    const save=document.createElement("button");save.type="button";save.className="saved-facility-save";
+    const save=document.createElement("button");save.type="button";save.className="saved-facility-save";if(!SAVED_FEATURES_ENABLED)save.hidden=true;
     const facilityId=typeof f.facilityId==="string"?f.facilityId.trim():"";
     const isSaved=facilityId&&saved.some(item=>item.facilityId===facilityId);
     save.textContent=isSaved?"저장됨":"관심 시설 저장";save.disabled=!facilityId||Boolean(isSaved);
