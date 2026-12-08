@@ -79,3 +79,23 @@
 .secondary-button{border:1px solid var(--line);background:#fff;color:var(--ink)}
 footer{flex-wrap:wrap;gap:6px}
 @media(max-width:520px){.tabbar button{font-size:14px;padding:10px 8px}.primary-button{width:100%}}
+
+/* Facility card: header row (name | waitlist badge + save) above full-width details */
+.facility-card{display:block}
+.facility-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px}
+.facility-head h3{margin:0;font-size:16px;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+.facility-actions{display:flex;gap:6px;flex-shrink:0;align-items:center}
+.facility-actions .saved-facility-save{min-width:96px;text-align:center}
+.facility-details{width:100%}
+.age-waits{margin-top:10px}
+.age-waits-title{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+.age-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.age-cell{text-align:center;padding:6px 2px;border-radius:8px;background:#f6f8fc}
+.age-cell small{display:block;font-size:11px;color:var(--muted);white-space:nowrap}
+.age-cell strong{display:block;font-size:14px;color:#94a3b8}
+.age-cell.has-wait{background:#eef5ff}
+.age-cell.has-wait strong{color:var(--accent)}
+/* Filters: checkbox must not inherit the full-width input style */
+.filters .toggle{justify-self:start;cursor:pointer}
+.filters .toggle input{width:20px;height:20px;padding:0;margin:0;flex-shrink:0}
+@media(max-width:520px){.facility-head{flex-direction:column}.facility-actions{width:100%}.facility-actions .saved-facility-save{flex:1}}
