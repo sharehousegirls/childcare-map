@@ -208,6 +208,10 @@ def normalize_item(item: ET.Element, arcode: str | None = None) -> dict:
         "latitude": lat,
         "longitude": lon,
         "data_date": to_iso_date(_text(item, "datastdrdt")),
+        # Spec v1.7: crpausebegindt/crpauseenddt (휴지 기간), crabldt (폐지일자).
+        "pause_begin": to_iso_date(_text(item, "crpausebegindt")),
+        "pause_end": to_iso_date(_text(item, "crpauseenddt")),
+        "closed_date": to_iso_date(_text(item, "crabldt")),
         **waits,
         # Provider-reported total is kept separately from the age-bucket sum.
         "wait_total": reported_total,
@@ -274,7 +278,7 @@ def build_snapshot(results: dict[str, dict], collected_at: datetime, service: st
                 duplicates += 1
                 continue
             seen.add(fid)
-            if row["status"] == "폐지":
+            if row["status"] == "폐지" or row.get("closed_date"):
                 closed += 1
                 continue
             row["arcode"] = arcode

@@ -36,15 +36,13 @@ const saveRegionButton=document.querySelector("#saveRegionButton"),savedRegionSt
 const savedFacilityStatus=document.querySelector("#savedFacilityStatus"),savedFacilityList=document.querySelector("#savedFacilityList");
 let focusedFacilityId=null;
 let facilityMap=null,markerLayer=null;
-// "No waitlist": a reported 0, or (live data) a normally operating facility whose provider
-// sent no waitlist values at all. The live API never reports a total of 0 (min is 1 across
-// 4,241 records) and omits every age field for these facilities, so the blank is shown as
-// "대기 기록 없음" — the stored value stays null, it is not rewritten as 0.
-function isNoRecord(f){return liveData&&f.waiting==null&&f.status==="정상"&&(!Array.isArray(f.ages)||f.ages.every(v=>v==null));}
-function isNoWait(f){return f.waiting===0||isNoRecord(f);}
+// "대기 없음" (owner decision 2026-12-08): a reported 0 or, for live data, a blank waitlist.
+// The live API never reports a total of 0, so blank and 0 are shown the same way.
+// Stored values stay null; operating status (휴지/재개) is shown separately.
+function isNoWait(f){return f.waiting===0||(liveData&&f.waiting==null);}
 function num(v){if(v==null||v==="")return null;const n=Number(String(v).replace(/,/g,""));return Number.isFinite(n)?n:null;}
 function escapeHtml(value){return String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");}
-function mapApiRows(rows){return rows.map(r=>{const ages=[r.wait_0,r.wait_1,r.wait_2,r.wait_3,r.wait_4,r.wait_5,r.wait_6_plus].map(num);let waiting=num(r.wait_total);if(waiting===null&&ages.every(v=>v!==null))waiting=ages.reduce((a,b)=>a+b,0);return{name:String(r.name||"이름 미확인 시설"),region:[r.sido,r.sigungu].filter(Boolean).map(String).join(" ")||"지역 미분류",sido:String(r.sido||""),type:String(r.type||"유형 미확인"),address:String(r.address||"주소 미확인"),waiting,capacity:num(r.capacity),enrolled:num(r.enrolled),facilityId:r.facility_id==null?null:String(r.facility_id).trim()||null,ages,status:r.status==null?"":String(r.status),latitude:num(r.latitude),longitude:num(r.longitude),dataDate:r.data_date==null?"":String(r.data_date)};});}
+function mapApiRows(rows){return rows.map(r=>{const ages=[r.wait_0,r.wait_1,r.wait_2,r.wait_3,r.wait_4,r.wait_5,r.wait_6_plus].map(num);let waiting=num(r.wait_total);if(waiting===null&&ages.every(v=>v!==null))waiting=ages.reduce((a,b)=>a+b,0);return{name:String(r.name||"이름 미확인 시설"),region:[r.sido,r.sigungu].filter(Boolean).map(String).join(" ")||"지역 미분류",sido:String(r.sido||""),type:String(r.type||"유형 미확인"),address:String(r.address||"주소 미확인"),waiting,capacity:num(r.capacity),enrolled:num(r.enrolled),facilityId:r.facility_id==null?null:String(r.facility_id).trim()||null,ages,status:r.status==null?"":String(r.status),pauseBegin:r.pause_begin?String(r.pause_begin):"",pauseEnd:r.pause_end?String(r.pause_end):"",latitude:num(r.latitude),longitude:num(r.longitude),dataDate:r.data_date==null?"":String(r.data_date)};});}
 function populateRegions(){
   regionSelect.replaceChildren();
   const all=document.createElement("option");
@@ -118,7 +116,7 @@ function renderFacilities(){
     const lines=[String(f.region||"지역 미확인")+" · "+String(f.type||"유형 미확인"),String(f.address||"주소 미확인")];
     const seats=[];if(f.capacity!=null)seats.push("정원 "+Number(f.capacity).toLocaleString()+"명");if(f.enrolled!=null)seats.push("현원 "+Number(f.enrolled).toLocaleString()+"명");
     if(seats.length)lines.push(seats.join(" · "));
-    if(f.status&&f.status!=="정상")lines.push("운영상태: "+f.status);
+    if(f.status==="휴지")lines.push("휴지 기간: "+(f.pauseBegin||"시작일 미확인")+" ~ "+(f.pauseEnd||"종료일 미확인"));
     const info=document.createElement("p");info.textContent=lines.join("\n");details.append(info);
     if(Array.isArray(f.ages)&&f.ages.some(v=>v!=null)){
       const labels=["0세","1세","2세","3세","4세","5세","6세+"];
@@ -129,7 +127,7 @@ function renderFacilities(){
       ageBox.append(grid);details.append(ageBox);
     }
     const badge=document.createElement("span");badge.className="facility-badge"+(isNoWait(f)?" zero":f.waiting==null?" unknown":"");
-    badge.textContent=f.waiting==null?(isNoRecord(f)?"대기 기록 없음":liveData?"대기 정보 없음":"대기 확인 불가"):(liveData?"대기 "+Number(f.waiting).toLocaleString()+"명":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
+    badge.textContent=f.waiting==null?(liveData?"대기 없음":"대기 확인 불가"):(liveData?"대기 "+Number(f.waiting).toLocaleString()+"명":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
     const save=document.createElement("button");save.type="button";save.className="saved-facility-save";
     const facilityId=typeof f.facilityId==="string"?f.facilityId.trim():"";
     const isSaved=facilityId&&saved.some(item=>item.facilityId===facilityId);
@@ -138,6 +136,7 @@ function renderFacilities(){
     if(facilityId)save.dataset.saveFacility=facilityId;else save.title="시설 고유 ID가 없어 저장할 수 없습니다.";
     const head=document.createElement("div");head.className="facility-head";
     const actions=document.createElement("div");actions.className="facility-actions";actions.append(badge,save);
+    if(f.status&&f.status!=="정상"){const st=document.createElement("span");st.className="status-pill status-"+(f.status==="휴지"?"pause":"other");st.textContent=f.status==="휴지"?"휴지 중":f.status==="재개"?"운영 재개":f.status;heading.append(" ",st);}
     head.append(heading,actions);card.append(head,details);facilityList.append(card);
   });
   if(total>LIMIT){const more=document.createElement("p");more.className="empty";more.textContent="총 "+total.toLocaleString()+"곳 중 "+LIMIT+"곳만 표시합니다. 지역을 선택하거나 시설명으로 검색하세요.";facilityList.append(more);}

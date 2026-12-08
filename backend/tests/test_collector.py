@@ -131,5 +131,20 @@ class CollectorTests(unittest.TestCase):
         self.assertNotIn("phone", row)
 
 
+    def test_pause_dates_kept_and_closed_date_excluded(self):
+        body = ("<response><item><stcode>27110000011</stcode><crname>휴지어린이집</crname>"
+                "<crstatusname>휴지</crstatusname><crpausebegindt>20261101</crpausebegindt>"
+                "<crpauseenddt>20270228</crpauseenddt></item>"
+                "<item><stcode>27110000012</stcode><crname>폐지어린이집</crname>"
+                "<crstatusname></crstatusname><crabldt>20261130</crabldt></item></response>").encode()
+        _, items = parse_response(body, "27110")
+        self.assertEqual(items[0]["pause_begin"], "2026-11-01")
+        self.assertEqual(items[0]["pause_end"], "2027-02-28")
+        snap = build_snapshot({"27110": {"name": "중구", "status": "ok", "items": items}},
+                              datetime(2026, 12, 8, tzinfo=timezone.utc))
+        self.assertEqual(snap["count"], 1)
+        self.assertEqual(snap["meta"]["excluded_closed"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
