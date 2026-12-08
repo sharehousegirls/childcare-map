@@ -1,4 +1,4 @@
-name: Collect childcare data (cpmsapi030)
+name: Collect childcare data
 
 on:
   workflow_dispatch:
@@ -22,10 +22,13 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-      - name: Collect Daegu facilities
+      # cpmsapi021 (basic nationwide list) until cpmsapi030 (waitlist/coordinates)
+      # returns real data on an operating account; then switch --service.
+      - name: Collect Seoul and Daegu facilities
         env:
+          KOREACHILDCARE_INFO_API: ${{ secrets.KOREACHILDCARE_INFO_API }}
           CHILDCARE_API: ${{ secrets.CHILDCARE_API }}
-        run: python backend/app/collector.py --out data/facilities.json
+        run: python backend/app/collector.py --service cpmsapi021 --out data/facilities.json
       - name: Commit snapshot if changed
         run: |
           if git diff --quiet -- data/facilities.json && git ls-files --error-unmatch data/facilities.json >/dev/null 2>&1; then

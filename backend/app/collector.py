@@ -13,7 +13,9 @@ Rules applied here (see docs/api-connection-verified-2026-12-08.md):
 - Representative name (crrepname) is personal data and is not collected.
 
 Stdlib only so it runs in GitHub Actions without installing packages.
-Usage: CHILDCARE_API=... python backend/app/collector.py --out data/facilities.json
+Also supports cpmsapi021 (전국 어린이집 정보조회, spec v1.0: basic fields only;
+region names are filled from the requested arcode).
+Usage: KOREACHILDCARE_INFO_API=... python backend/app/collector.py --service cpmsapi021 --out data/facilities.json
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ import xml.etree.ElementTree as ET
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-ENDPOINT = "https://api.childcare.go.kr/mediate/rest/cpmsapi030/cpmsapi030/request"
+ENDPOINT_TEMPLATE = "https://api.childcare.go.kr/mediate/rest/{s}/{s}/request"
 
 # Daegu sigungu codes (arcode). 27720 = 군위군 (incorporated into Daegu in 2023).
 DAEGU_ARCODES = {
@@ -43,6 +45,27 @@ DAEGU_ARCODES = {
     "27290": "달서구",
     "27710": "달성군",
     "27720": "군위군",
+}
+
+SEOUL_ARCODES = {
+    "11110": "종로구", "11140": "중구", "11170": "용산구", "11200": "성동구", "11215": "광진구",
+    "11230": "동대문구", "11260": "중랑구", "11290": "성북구", "11305": "강북구", "11320": "도봉구",
+    "11350": "노원구", "11380": "은평구", "11410": "서대문구", "11440": "마포구", "11470": "양천구",
+    "11500": "강서구", "11530": "구로구", "11545": "금천구", "11560": "영등포구", "11590": "동작구",
+    "11620": "관악구", "11650": "서초구", "11680": "강남구", "11710": "송파구", "11740": "강동구",
+}
+
+# arcode -> (sido, sigungu). cpmsapi021 responses carry no region names, so they come from here.
+REGIONS: dict[str, tuple[str, str]] = {
+    **{code: ("서울특별시", name) for code, name in SEOUL_ARCODES.items()},
+    **{code: ("대구광역시", name) for code, name in DAEGU_ARCODES.items()},
+}
+
+SERVICES = {
+    # 어린이집별 기본정보 조회 (spec v1.7): waitlist, coordinates, enrolment, source date.
+    "cpmsapi030": {"key_env": "CHILDCARE_API", "note": "어린이집별 기본정보 조회"},
+    # 전국 어린이집 정보조회 (spec v1.0): ID, name, phone, fax, address, homepage, capacity only.
+    "cpmsapi021": {"key_env": "KOREACHILDCARE_INFO_API", "note": "전국 어린이집 정보조회"},
 }
 
 WAIT_TAGS = {
@@ -117,7 +140,7 @@ def to_iso_date(value: str | None) -> str | None:
         return None
 
 
-def normalize_item(item: ET.Element) -> dict:
+def normalize_item(item: ET.Element, arcode: str | None = None) -> dict:
     """Map one <item> (tags already lower-cased) to the frontend row shape."""
     waits = {key: to_int(_text(item, tag)) for key, tag in WAIT_TAGS.items()}
     reported_total = to_int(_text(item, "ew_cnt_tot"))
@@ -135,15 +158,16 @@ def normalize_item(item: ET.Element) -> dict:
         flags.append("waitlist_unknown")
     if reported_total is not None and age_sum is not None and reported_total != age_sum:
         flags.append("waitlist_total_mismatch")
+    sido_default, sigungu_default = REGIONS.get(arcode or "", (None, None))
     return {
         "facility_id": _text(item, "stcode"),
         "name": _text(item, "crname"),
-        "sido": _text(item, "sidoname"),
-        "sigungu": _text(item, "sigunname", "sigunguname"),
+        "sido": _text(item, "sidoname") or sido_default,
+        "sigungu": _text(item, "sigunname", "sigunguname") or sigungu_default,
         "type": _text(item, "crtypename"),
         "status": _text(item, "crstatusname"),
         "address": _text(item, "craddr"),
-        "phone": _text(item, "crtelno"),
+        "phone": _text(item, "crtelno", "crtel"),
         "capacity": to_int(_text(item, "crcapat")),
         "enrolled": to_int(_text(item, "crchcnt")),
         "latitude": lat,
@@ -157,24 +181,25 @@ def normalize_item(item: ET.Element) -> dict:
     }
 
 
-def parse_response(body: bytes) -> tuple[str | None, list[dict]]:
+def parse_response(body: bytes, arcode: str | None = None) -> tuple[str | None, list[dict]]:
     root = ET.fromstring(body)
     for node in root.iter():
         node.tag = node.tag.lower()
     code = root.findtext(".//errcode")
     code = code.strip() if code else None
-    items = [normalize_item(item) for item in root.iter("item")]
+    items = [normalize_item(item, arcode) for item in root.iter("item")]
     return code, items
 
 
-def fetch_arcode(key: str, arcode: str, timeout: int = 40) -> tuple[str | None, list[dict]]:
+def fetch_arcode(key: str, arcode: str, service: str = "cpmsapi030", timeout: int = 40) -> tuple[str | None, list[dict]]:
     query = urllib.parse.urlencode({"key": key, "arcode": arcode})
-    request = urllib.request.Request(ENDPOINT + "?" + query, headers={"Accept": "application/xml"})
+    endpoint = ENDPOINT_TEMPLATE.format(s=service)
+    request = urllib.request.Request(endpoint + "?" + query, headers={"Accept": "application/xml"})
     last_error = "unknown"
     for attempt in range(3):
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
-                return parse_response(response.read(20_000_000))
+                return parse_response(response.read(20_000_000), arcode)
         except urllib.error.HTTPError as exc:
             last_error = f"http_{exc.code}"
             if exc.code < 500:
@@ -197,7 +222,7 @@ def is_placeholder(row: dict) -> bool:
     return not (len(fid) == 11 and fid.isdigit()) or name.isdigit()
 
 
-def build_snapshot(results: dict[str, dict], collected_at: datetime) -> dict:
+def build_snapshot(results: dict[str, dict], collected_at: datetime, service: str = "cpmsapi030") -> dict:
     facilities: list[dict] = []
     seen: set[str] = set()
     duplicates = closed = missing_id = placeholder = 0
@@ -222,7 +247,8 @@ def build_snapshot(results: dict[str, dict], collected_at: datetime) -> dict:
     dates = sorted({f["data_date"] for f in facilities if f["data_date"]})
     return {
         "source": "official_api",
-        "service": "cpmsapi030",
+        "service": service,
+        "service_name": SERVICES.get(service, {}).get("note"),
         "provider": "한국사회보장정보원 어린이집 정보공개포털",
         "count": len(facilities),
         "facilities": facilities,
@@ -245,7 +271,11 @@ def build_snapshot(results: dict[str, dict], collected_at: datetime) -> dict:
                 arcode: {"name": r["name"], "status": r["status"], "records": len(r.get("items", []))}
                 for arcode, r in results.items()
             },
-            "account_note": "개발계정 응답은 시군구별 일부 시설만 포함될 수 있어 전체 현황이 아닙니다.",
+            "fields_available": sorted(
+                k for k in ("wait_total", "latitude", "enrolled", "data_date", "type")
+                if any(f.get(k) is not None for f in facilities)
+            ),
+            "account_note": "개발계정 데이터라 시군구별 최대 50곳만 포함되며 전체 현황이 아닙니다. 현재 수집 지역: 서울·대구.",
         },
     }
 
@@ -253,8 +283,10 @@ def build_snapshot(results: dict[str, dict], collected_at: datetime) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="data/facilities.json")
-    parser.add_argument("--key-env", default="CHILDCARE_API")
+    parser.add_argument("--service", default="cpmsapi021", choices=sorted(SERVICES))
+    parser.add_argument("--key-env", default=None)
     args = parser.parse_args(argv)
+    args.key_env = args.key_env or SERVICES[args.service]["key_env"]
 
     key = os.environ.get(args.key_env, "").strip()
     if not key:
@@ -263,9 +295,10 @@ def main(argv: list[str] | None = None) -> int:
 
     results: dict[str, dict] = {}
     try:
-        for arcode, name in DAEGU_ARCODES.items():
+        for arcode, (sido, name) in REGIONS.items():
+            name = f"{sido} {name}"
             try:
-                code, items = fetch_arcode(key, arcode)
+                code, items = fetch_arcode(key, arcode, args.service)
             except RuntimeError as exc:
                 results[arcode] = {"name": name, "status": f"request_failed:{exc}", "items": []}
                 print(f"{arcode} {name}: request failed ({exc})")
@@ -280,7 +313,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL: {exc}. Existing snapshot left unchanged.")
         return 1
 
-    snapshot = build_snapshot(results, datetime.now(timezone.utc))
+    snapshot = build_snapshot(results, datetime.now(timezone.utc), args.service)
     if snapshot["count"] == 0:
         meta = snapshot["meta"]
         if meta["excluded_placeholder"]:

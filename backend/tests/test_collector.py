@@ -87,5 +87,23 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(snap["meta"]["excluded_placeholder"], 1)
 
 
+    def test_cpmsapi021_basic_record_gets_region_from_arcode(self):
+        body = ("<response><item><stcode>27290000123</stcode><crname>달서어린이집</crname>"
+                "<crtel>053-000-0000</crtel><craddr>대구광역시 달서구 예시로</craddr><crcapat>39</crcapat>"
+                "</item></response>").encode()
+        _, items = parse_response(body, "27290")
+        row = items[0]
+        self.assertEqual((row["sido"], row["sigungu"]), ("대구광역시", "달서구"))
+        self.assertEqual(row["phone"], "053-000-0000")
+        self.assertEqual(row["capacity"], 39)
+        self.assertIsNone(row["wait_total"])
+        self.assertIsNone(row["latitude"])
+        snap = build_snapshot({"27290": {"name": "대구 달서구", "status": "ok", "items": items}},
+                              datetime(2026, 12, 8, tzinfo=timezone.utc), "cpmsapi021")
+        self.assertEqual(snap["count"], 1)
+        self.assertEqual(snap["service"], "cpmsapi021")
+        self.assertNotIn("wait_total", snap["meta"]["fields_available"])
+
+
 if __name__ == "__main__":
     unittest.main()

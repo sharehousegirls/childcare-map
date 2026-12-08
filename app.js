@@ -99,6 +99,8 @@ function renderFacilities(){
   facilityList.replaceChildren();
   if(!rows.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="조건에 맞는 시설이 없습니다.";facilityList.append(empty);return;}
   const saved=readSavedFacilities();
+  const LIMIT=200,total=rows.length;
+  if(total>LIMIT)rows=rows.slice(0,LIMIT);
   rows.forEach(f=>{
     const card=document.createElement("article");card.className="facility-card";
     if(f.facilityId)card.dataset.facilityId=String(f.facilityId);
@@ -109,7 +111,7 @@ function renderFacilities(){
     if(f.enrolled!=null)lines.push("현원 "+Number(f.enrolled).toLocaleString()+"명");
     const info=document.createElement("p");info.textContent=lines.join("\n");details.append(heading,info);
     const badge=document.createElement("span");badge.className="facility-badge"+(f.waiting===0?" zero":"");
-    badge.textContent=f.waiting==null?"대기 확인 불가":(liveData?"대기 "+Number(f.waiting).toLocaleString()+"건":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
+    badge.textContent=f.waiting==null?(liveData?"대기 정보 준비 중":"대기 확인 불가"):(liveData?"대기 "+Number(f.waiting).toLocaleString()+"건":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
     const save=document.createElement("button");save.type="button";save.className="saved-facility-save";
     const facilityId=typeof f.facilityId==="string"?f.facilityId.trim():"";
     const isSaved=facilityId&&saved.some(item=>item.facilityId===facilityId);
@@ -118,6 +120,7 @@ function renderFacilities(){
     if(facilityId)save.dataset.saveFacility=facilityId;else save.title="시설 고유 ID가 없어 저장할 수 없습니다.";
     card.append(details,badge,save);facilityList.append(card);
   });
+  if(total>LIMIT){const more=document.createElement("p");more.className="empty";more.textContent="총 "+total.toLocaleString()+"곳 중 "+LIMIT+"곳만 표시합니다. 지역을 선택하거나 시설명으로 검색하세요.";facilityList.append(more);}
 }function render(){
  const dates=liveMeta?.source_data_dates?.length?liveMeta.source_data_dates:[...new Set(facilities.map(f=>f.dataDate).filter(Boolean))];
  const sourceDate=liveMeta?.source_data_date||(dates.length===1?dates[0]:null);
@@ -259,6 +262,8 @@ function renderMap(){
   if(!mapEl)return;
   if(!liveData){statusMap.textContent="실제 데이터가 연결되지 않아 지도를 표시하지 않습니다.";mapEl.hidden=true;return;}
   if(typeof window.L==="undefined"){statusMap.textContent="지도 라이브러리를 불러오지 못했습니다. 아래 목록에서 시설을 확인하세요.";mapEl.hidden=true;return;}
+  const anyCoords=facilities.some(f=>Number.isFinite(f.latitude)&&Number.isFinite(f.longitude));
+  if(!anyCoords){statusMap.textContent="현재 연결된 데이터(전국 어린이집 정보조회)에는 좌표가 없어 지도를 표시하지 않습니다. 대기·좌표 데이터 승인 후 지도가 켜집니다. 아래 목록에서 시설을 확인하세요.";mapEl.hidden=true;return;}
   mapEl.hidden=false;
   if(!facilityMap){
     facilityMap=window.L.map(mapEl,{scrollWheelZoom:false}).setView([35.87,128.6],11);
