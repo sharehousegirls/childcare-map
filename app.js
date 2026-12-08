@@ -38,7 +38,7 @@ let focusedFacilityId=null;
 let facilityMap=null,markerLayer=null;
 function num(v){if(v==null||v==="")return null;const n=Number(String(v).replace(/,/g,""));return Number.isFinite(n)?n:null;}
 function escapeHtml(value){return String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;");}
-function mapApiRows(rows){return rows.map(r=>{const ages=[r.wait_0,r.wait_1,r.wait_2,r.wait_3,r.wait_4,r.wait_5,r.wait_6_plus].map(num);let waiting=num(r.wait_total);if(waiting===null&&ages.every(v=>v!==null))waiting=ages.reduce((a,b)=>a+b,0);return{name:String(r.name||"이름 미확인 시설"),region:[r.sido,r.sigungu].filter(Boolean).map(String).join(" ")||"지역 미분류",sido:String(r.sido||""),type:String(r.type||"유형 미확인"),address:String(r.address||"주소 미확인"),waiting,capacity:num(r.capacity),enrolled:num(r.enrolled),facilityId:r.facility_id==null?null:String(r.facility_id).trim()||null,latitude:num(r.latitude),longitude:num(r.longitude),dataDate:r.data_date==null?"":String(r.data_date)};});}
+function mapApiRows(rows){return rows.map(r=>{const ages=[r.wait_0,r.wait_1,r.wait_2,r.wait_3,r.wait_4,r.wait_5,r.wait_6_plus].map(num);let waiting=num(r.wait_total);if(waiting===null&&ages.every(v=>v!==null))waiting=ages.reduce((a,b)=>a+b,0);return{name:String(r.name||"이름 미확인 시설"),region:[r.sido,r.sigungu].filter(Boolean).map(String).join(" ")||"지역 미분류",sido:String(r.sido||""),type:String(r.type||"유형 미확인"),address:String(r.address||"주소 미확인"),waiting,capacity:num(r.capacity),enrolled:num(r.enrolled),facilityId:r.facility_id==null?null:String(r.facility_id).trim()||null,ages,status:r.status==null?"":String(r.status),latitude:num(r.latitude),longitude:num(r.longitude),dataDate:r.data_date==null?"":String(r.data_date)};});}
 function populateRegions(){
   regionSelect.replaceChildren();
   const all=document.createElement("option");
@@ -112,9 +112,11 @@ function renderFacilities(){
     const lines=[String(f.region||"지역 미확인")+" · "+String(f.type||"유형 미확인"),String(f.address||"주소 미확인")];
     if(f.capacity!=null)lines.push("정원 "+Number(f.capacity).toLocaleString()+"명");
     if(f.enrolled!=null)lines.push("현원 "+Number(f.enrolled).toLocaleString()+"명");
+    if(Array.isArray(f.ages)&&f.ages.some(v=>v!=null)){const labels=["0세","1세","2세","3세","4세","5세","6세+"];lines.push("연령별 대기: "+f.ages.map((v,i)=>labels[i]+" "+(v==null?"-":Number(v).toLocaleString())).join(" · "));}
+    if(f.status&&f.status!=="정상")lines.push("운영상태: "+f.status);
     const info=document.createElement("p");info.textContent=lines.join("\n");details.append(heading,info);
     const badge=document.createElement("span");badge.className="facility-badge"+(f.waiting===0?" zero":"");
-    badge.textContent=f.waiting==null?(liveData?"대기 정보 준비 중":"대기 확인 불가"):(liveData?"대기 "+Number(f.waiting).toLocaleString()+"건":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
+    badge.textContent=f.waiting==null?(liveData?"대기 정보 없음":"대기 확인 불가"):(liveData?"대기 "+Number(f.waiting).toLocaleString()+"명":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
     const save=document.createElement("button");save.type="button";save.className="saved-facility-save";
     const facilityId=typeof f.facilityId==="string"?f.facilityId.trim():"";
     const isSaved=facilityId&&saved.some(item=>item.facilityId===facilityId);

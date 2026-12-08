@@ -92,6 +92,32 @@ FATAL_CODES = {"INFO-100", "INFO-300", "INFO-400"}
 LAT_RANGE = (33.0, 38.7)
 LON_RANGE = (124.5, 132.0)
 
+# Generous per-sido bounding boxes (lat_min, lat_max, lon_min, lon_max), matched by name keyword.
+# Live data contained Daegu facilities placed at Seoul City Hall (a geocoding fallback),
+# so coordinates outside the facility's own sido are discarded.
+SIDO_BOXES = [
+    ("서울", (37.41, 37.72, 126.76, 127.19)), ("부산", (34.87, 35.40, 128.75, 129.32)),
+    ("대구", (35.55, 36.35, 128.30, 128.95)), ("인천", (37.00, 37.98, 124.50, 126.80)),
+    ("광주", (35.05, 35.26, 126.64, 127.02)), ("대전", (36.18, 36.50, 127.24, 127.56)),
+    ("울산", (35.32, 35.73, 128.95, 129.47)), ("세종", (36.40, 36.74, 127.10, 127.41)),
+    ("경기", (36.89, 38.30, 126.37, 127.86)), ("강원", (37.02, 38.62, 127.08, 129.37)),
+    ("충청북", (36.00, 37.27, 127.27, 128.66)), ("충청남", (35.97, 37.07, 125.98, 127.65)),
+    ("전라북", (35.28, 36.16, 125.90, 127.92)), ("전북", (35.28, 36.16, 125.90, 127.92)),
+    ("전라남", (33.90, 35.51, 125.00, 127.90)), ("경상북", (35.56, 37.56, 128.00, 131.90)),
+    ("경상남", (34.45, 35.92, 127.56, 129.25)), ("제주", (33.10, 34.00, 126.10, 127.00)),
+]
+# Seoul City Hall: seen as a default value for facilities elsewhere.
+DEFAULT_POINTS = {(37.5665, 126.978)}
+
+
+def sido_box(sido: str | None) -> tuple[float, float, float, float] | None:
+    if not sido:
+        return None
+    for keyword, box in SIDO_BOXES:
+        if keyword in sido:
+            return box
+    return None
+
 
 class FatalApiError(Exception):
     """Stop the whole run (bad/expired key, daily limit)."""
@@ -151,6 +177,15 @@ def normalize_item(item: ET.Element, arcode: str | None = None) -> dict:
     flags = []
     if (raw_lat or raw_lon) and (lat is None or lon is None):
         flags.append("coordinate_out_of_range_or_invalid")
+    sido_value = _text(item, "sidoname") or REGIONS.get(arcode or "", (None, None))[0]
+    box = sido_box(sido_value)
+    if lat is not None and lon is not None:
+        if (round(lat, 4), round(lon, 4)) in DEFAULT_POINTS and not (sido_value or "").startswith("서울"):
+            flags.append("coordinate_default_placeholder")
+            lat = lon = None
+        elif box and not (box[0] <= lat <= box[1] and box[2] <= lon <= box[3]):
+            flags.append("coordinate_outside_sido")
+            lat = lon = None
     if lat is None or lon is None:
         lat = lon = None
         flags.append("no_valid_coordinates")
@@ -280,6 +315,22 @@ def build_snapshot(results: dict[str, dict], collected_at: datetime, service: st
     }
 
 
+def compact_row(row: dict) -> dict:
+    """Shrink the published JSON: drop null/empty fields (the frontend treats a missing
+    field as unknown, never as 0), drop the age-sum when it equals the reported total,
+    and round coordinates to ~10 cm."""
+    out = {}
+    for key, value in row.items():
+        if value is None or value == [] or value == "":
+            continue
+        if key == "wait_age_sum" and value == row.get("wait_total"):
+            continue
+        if key in ("latitude", "longitude"):
+            value = round(value, 6)
+        out[key] = value
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="data/facilities.json")
@@ -325,7 +376,8 @@ def main(argv: list[str] | None = None) -> int:
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    published = dict(snapshot, facilities=[compact_row(r) for r in snapshot["facilities"]])
+    out.write_text(json.dumps(published, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     meta = snapshot["meta"]
     print(
         f"PASS: {snapshot['count']} facilities written; coordinates {meta['records_with_coordinates']}, "
