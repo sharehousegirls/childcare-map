@@ -329,21 +329,21 @@ function selectedRegionRecords(){
   return regions.filter(r=>matchesSelection(sel,r.name,r.district));
 }
 function renderPicker(){
-  const cityEl=document.querySelector("#cityChips"),provEl=document.querySelector("#provinceChips"),note=document.querySelector("#pickerMissingNote");
+  const sidoSel=document.querySelector("#sidoSelect"),note=document.querySelector("#pickerMissingNote");
   const block=document.querySelector("#sigunguBlock"),sigSel=document.querySelector("#sigunguSelect"),sigHeading=document.querySelector("#sigunguHeading");
   const dongBlock=document.querySelector("#dongBlock"),dongSel=document.querySelector("#dongSelect"),dongHeading=document.querySelector("#dongHeading"),dongNote=document.querySelector("#dongNote");
-  if(!cityEl)return;
+  if(!sidoSel)return;
   const tree=buildRegionTree(facilities),sel=parseSelection(selectedRegion());
   const activeRegion=sel.kind==="region"||sel.kind==="dong"?sel.region:"";
   const activeSido=sel.kind==="sido"?sel.sido:activeRegion?(facilities.find(f=>f.region===activeRegion)?.sido||""):"";
   const hideSteps=()=>{block.hidden=true;dongBlock.hidden=true;};
-  if(!tree.city.length&&!tree.province.length){hideSteps();regionSelect.hidden=false;cityEl.replaceChildren();provEl.replaceChildren();note.textContent="시·도 정보가 없는 예시 데이터입니다. 아래 목록에서 지역을 고르세요.";return;}
-  regionSelect.hidden=true;
-  cityEl.replaceChildren(chip("전체","all",facilities.length,sel.kind==="all"));
-  tree.city.forEach(e=>cityEl.append(chip(e.label,sidoSelectionValue(e.sido),e.count,e.sido===activeSido)));
-  provEl.replaceChildren();
-  if(!tree.province.length){const p=document.createElement("span");p.className="chips-empty";p.textContent="아직 수집된 도 지역이 없습니다 (준비 중)";provEl.append(p);}
-  tree.province.forEach(e=>provEl.append(chip(e.label,sidoSelectionValue(e.sido),e.count,e.sido===activeSido)));
+  if(!tree.city.length&&!tree.province.length){hideSteps();sidoSel.closest(".picker-step").hidden=true;regionSelect.hidden=false;note.textContent="시·도 정보가 없는 예시 데이터입니다. 아래 목록에서 지역을 고르세요.";return;}
+  regionSelect.hidden=true;sidoSel.closest(".picker-step").hidden=false;
+  // Step 1: one dropdown, grouped 특별시·광역시 / 도.
+  const sidoOpt=e=>({value:sidoSelectionValue(e.sido),label:e.label+" ("+e.count.toLocaleString()+")"});
+  fillSelect(sidoSel,[{value:"all",label:"전국 ("+facilities.length.toLocaleString()+")"}],
+    [{label:"특별시·광역시",options:tree.city.map(sidoOpt)},{label:"도",options:tree.province.map(sidoOpt)}].filter(g=>g.options.length),
+    activeSido?sidoSelectionValue(activeSido):"all");
   note.textContent=liveData?"현재 데이터가 수집된 지역만 표시합니다.":"";
   const entry=[...tree.city,...tree.province].find(e=>e.sido===activeSido);
   if(!entry){hideSteps();return;}
@@ -379,6 +379,7 @@ function selectRegion(value){
   regionSelect.value=exists?value:"all";focusedFacilityId=null;render();
 }
 document.querySelector(".picker")?.addEventListener("click",event=>{const b=event.target.closest("button[data-region]");if(b)selectRegion(b.dataset.region);});
+document.querySelector("#sidoSelect")?.addEventListener("change",event=>selectRegion(event.target.value));
 document.querySelector("#sigunguSelect")?.addEventListener("change",event=>selectRegion(event.target.value));
 document.querySelector("#dongSelect")?.addEventListener("change",event=>selectRegion(event.target.value));
 // Single page (tabs removed 2026-12-09): buttons scroll between the picker and the list.
