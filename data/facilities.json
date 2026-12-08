@@ -1,0 +1,99 @@
+{
+ "source": "official_api",
+ "service": "cpmsapi030",
+ "provider": "한국사회보장정보원 어린이집 정보공개포털",
+ "count": 1,
+ "facilities": [
+  {
+   "facility_id": "03",
+   "name": "04",
+   "sido": "01",
+   "sigungu": "02",
+   "type": "05",
+   "status": "06",
+   "address": "08",
+   "phone": "09",
+   "capacity": 17,
+   "enrolled": 18,
+   "latitude": null,
+   "longitude": null,
+   "data_date": null,
+   "wait_0": null,
+   "wait_1": null,
+   "wait_2": null,
+   "wait_3": null,
+   "wait_4": null,
+   "wait_5": null,
+   "wait_6_plus": null,
+   "wait_total": null,
+   "wait_age_sum": null,
+   "quality_flags": [
+    "coordinate_out_of_range_or_invalid",
+    "no_valid_coordinates",
+    "waitlist_unknown"
+   ],
+   "arcode": "27110"
+  }
+ ],
+ "meta": {
+  "collected_at": "2026-12-08T05:39:14.401349+00:00",
+  "source_data_date": null,
+  "source_data_dates": [],
+  "mixed_source_data_dates": false,
+  "records_with_source_data_date": 0,
+  "records_without_source_data_date": 1,
+  "records_with_coordinates": 0,
+  "records_with_waitlist": 0,
+  "excluded_closed": 0,
+  "excluded_duplicate_id": 8,
+  "excluded_missing_id": 0,
+  "regions": {
+   "27110": {
+    "name": "중구",
+    "status": "ok",
+    "records": 1
+   },
+   "27140": {
+    "name": "동구",
+    "status": "ok",
+    "records": 1
+   },
+   "27170": {
+    "name": "서구",
+    "status": "ok",
+    "records": 1
+   },
+   "27200": {
+    "name": "남구",
+    "status": "ok",
+    "records": 1
+   },
+   "27230": {
+    "name": "북구",
+    "status": "ok",
+    "records": 1
+   },
+   "27260": {
+    "name": "수성구",
+    "status": "ok",
+    "records": 1
+   },
+   "27290": {
+    "name": "달서구",
+    "status": "ok",
+    "records": 1
+   },
+   "27710": {
+    "name": "달성군",
+    "status": "ok",
+    "records": 1
+   },
+   "27720": {
+    "name": "군위군",
+    "status": "ok",
+    "records": 1
+   }
+  },
+  "account_note": "개발계정 응답은 시군구별 일부 시설만 포함될 수 있어 전체 현황이 아닙니다."
+ }
+}
