@@ -5,17 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="지역별 어린이집 입소 대기 현황을 비교하는 데이터 지도 서비스 데모">
   <title>어린이집 지도 | 지역별 입소 대기 현황</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><span class="brand-mark">🏡</span><div><strong>어린이집 지도</strong><small>지역 선택을 위한 데이터</small></div></div>
-    <nav><a href="#regions">지역 비교</a><a href="#facilities">시설 목록</a><a href="#about">서비스 소개</a></nav>
+    <nav><a href="#map">지도</a><a href="#regions">지역 비교</a><a href="#facilities">시설 목록</a><a href="#about">서비스 소개</a></nav>
   </header>
   <main>
     <section class="hero">
       <div class="hero-copy">
-        <span class="eyebrow">CHILDCARE DATA · DEMO</span>
+        <span id="heroEyebrow" class="eyebrow">CHILDCARE DATA · DEMO</span>
         <h1>우리 동네 어린이집,<br><em>대기 현황부터</em> 비교해보세요.</h1>
         <p>지역별 대기 규모와 시설 유형을 한눈에 살펴보는 초기 서비스 데모입니다.</p>
       </div>
@@ -40,8 +41,14 @@
         </div>
       </div>
     </section>
+    <section id="map" class="section">
+      <div class="section-heading"><div><span class="eyebrow">MAP</span><h2>어린이집 지도</h2></div><span id="mapNote" class="demo-note">지도에는 실제 공공데이터만 표시합니다.</span></div>
+      <div id="facilityMap" class="facility-map" role="region" aria-label="어린이집 위치 지도"></div>
+      <p id="mapStatus" class="map-status" role="status" aria-live="polite"></p>
+      <p id="accountNotice" class="account-notice" hidden></p>
+    </section>
     <section id="regions" class="section">
-      <div class="section-heading"><div><span class="eyebrow">REGIONAL SNAPSHOT</span><h2>지역별 비교</h2></div><span class="demo-note">※ 예시 데이터 · 실제 공공데이터 아님</span></div>
+      <div class="section-heading"><div><span class="eyebrow">REGIONAL SNAPSHOT</span><h2>지역별 비교</h2></div><span id="regionNote" class="demo-note">※ 예시 데이터 · 실제 공공데이터 아님</span></div>
       <div class="region-grid" id="regionCards"></div>
     </section>
     <section id="facilities" class="section">
@@ -77,6 +84,8 @@
     </section>
   </main>
   <footer><span>어린이집 지도 · 초기 데모</span><span>데이터 검증 후 정식 공개 예정</span></footer>
+  <p class="source-credit">데이터 출처: 한국사회보장정보원 어린이집 정보공개포털 「어린이집별 기본정보 조회」 · 지도: © OpenStreetMap contributors</p>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

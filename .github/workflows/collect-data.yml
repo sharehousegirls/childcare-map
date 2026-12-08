@@ -1,0 +1,42 @@
+name: Collect childcare data
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Daily at 04:23 KST (19:23 UTC).
+    - cron: "23 19 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: collect-data
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      # cpmsapi021 (basic nationwide list) until cpmsapi030 (waitlist/coordinates)
+      # returns real data on an operating account; then switch --service.
+      - name: Collect Seoul and Daegu facilities
+        env:
+          KOREACHILDCARE_INFO_API: ${{ secrets.KOREACHILDCARE_INFO_API }}
+          CHILDCARE_API: ${{ secrets.CHILDCARE_API }}
+        run: python backend/app/collector.py --service cpmsapi021 --out data/facilities.json
+      - name: Commit snapshot if changed
+        run: |
+          if git diff --quiet -- data/facilities.json && git ls-files --error-unmatch data/facilities.json >/dev/null 2>&1; then
+            echo "No data change."
+            exit 0
+          fi
+          git config user.name "childcare-data-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/facilities.json
+          git commit -m "Update childcare data snapshot ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git push
