@@ -1,5 +1,12 @@
 # Project status — 2026-11-25
 
+## Update — 2026-12-08: live API connection verified
+- ERROR-100 resolved: gateway auth parameter is `key` (not `serviceKey`); `cpmsapi003` also requires `arcode`.
+- Live run returned 40 real Daegu Jung-gu facility records (ID, name, phone, fax, address, homepage, capacity).
+- `cpmsapi003` has **no** waitlist, current enrolment, coordinates or source date; development account caps at 50 rows.
+- Waitlist + coordinates need `cpmsapi030` (current key rejected: INFO-100) — separate portal application required.
+- Details: `docs/api-connection-verified-2026-12-08.md`.
+
 ## Current phase
 **Data-source and geography validation, with frontend source-date freshness diagnostics.** Live API connection remains gated on verified official schema, credentials, quality, and service-specific reuse terms.
 
