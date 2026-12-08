@@ -113,3 +113,16 @@ footer{flex-wrap:wrap;gap:6px}
 .status-pill{display:inline-block;vertical-align:middle;margin-left:4px;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700}
 .status-pill.status-pause{background:#fff1e6;color:#c2410c}
 .status-pill.status-other{background:#f1f5f9;color:#475569}
+
+/* Single page + stepped picker (2026-12-09) */
+.section{padding:22px max(5vw,24px)}
+.section-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.picker{gap:12px}
+.picker-step{padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.picker-step h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:15px;color:var(--ink)}
+.step-no{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:800}
+.chip-groups{display:grid;gap:10px}
+.chip-group{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:start;margin-top:6px}
+.chip-group-label{padding-top:9px;font-size:12px;font-weight:700;color:var(--muted)}
+.picker-step .chip-groups>.chips:first-child{margin-bottom:2px}
+@media(max-width:520px){.chip-group{grid-template-columns:1fr}.chip-group-label{padding-top:0}}
