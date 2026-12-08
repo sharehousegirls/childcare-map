@@ -10,7 +10,7 @@ on:
       arcode:
         description: "Optional 5-digit sigungu code (e.g. 27110 = Daegu Jung-gu). Leave blank to omit."
         required: false
-        default: ""
+        default: "27110"
       service:
         description: "Service code path segment, e.g. cpmsapi003"
         required: true
