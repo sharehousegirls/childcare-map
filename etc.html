@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="어린이집 정보공시·위반사실 공표 관련 공식 안내">
+  <title>기타 안내 | 어린이집 지도</title>
+  <link rel="stylesheet" href="styles.css?v=20261209-6">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark">🏡</span><div><strong>어린이집 지도</strong><small>지역 선택을 위한 데이터</small></div></a>
+  </header>
+  <main>
+    <section class="section" aria-labelledby="etcGuideTitle">
+      <p><a href="./" class="secondary-button">← 지도로 돌아가기</a></p>
+      <div class="section-heading"><div><span class="eyebrow">GUIDE</span><h2 id="etcGuideTitle">기타 안내</h2></div><span id="etcGuideReviewed" class="demo-note"></span></div>
+      <div id="etcGuide" class="guide-grid"><p class="chips-empty">안내를 불러오는 중입니다.</p></div>
+    </section>
+  </main>
+  <footer><span>어린이집 지도 · 베타</span><span>공식 정보: 어린이집정보공개포털 · 임신육아종합포털 아이사랑</span></footer>
+  <script type="module">
+    import { renderGuide } from "./guide-render.mjs?v=20261209-6";
+    renderGuide({
+      url: "content/etc-guide.json",
+      box: document.querySelector("#etcGuide"),
+      title: document.querySelector("#etcGuideTitle"),
+      reviewed: document.querySelector("#etcGuideReviewed"),
+      fallback: "안내를 불러오지 못했습니다. 어린이집정보공개포털(info.childcare.go.kr)에서 확인하세요.",
+    });
+  </script>
+</body>
+</html>

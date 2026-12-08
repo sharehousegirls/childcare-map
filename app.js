@@ -6,6 +6,7 @@ import { readSavedFacilities, saveSavedFacility, removeSavedFacility } from "./s
 import { formatDataQualityDetails } from "./data-quality.mjs";
 import { formatDataFreshness } from "./data-freshness.mjs";
 import { buildSavedRegionComparison } from "./saved-region-comparison.mjs";
+import { renderGuide } from "./guide-render.mjs";
 import { buildRegionTree, matchesSelection, selectionLabel, sidoSelectionValue, dongSelectionValue, parseSelection, sigunguKind, dongKind, groupByKind } from "./region-picker.mjs";
 
 // Live backend is preferred when configured; otherwise clearly labeled fictional demo.
@@ -391,28 +392,4 @@ document.querySelector("#changeRegion")?.addEventListener("click",()=>scrollToId
 statusFilter?.addEventListener("change",()=>{focusedFacilityId=null;renderFacilities();});
 
 // ---- 입소 안내: content/admission-guide.json is managed separately from the code ----
-function safeHttpsUrl(u){try{const url=new URL(String(u));return url.protocol==="https:"?url.href:null;}catch{return null;}}
-async function loadAdmissionGuide(){
-  const box=document.querySelector("#admissionGuide"),reviewed=document.querySelector("#admissionGuideReviewed"),title=document.querySelector("#admissionGuideTitle");
-  if(!box)return;
-  try{
-    const res=await fetch("content/admission-guide.json",{cache:"no-store"});
-    if(!res.ok)throw Error("HTTP "+res.status);
-    const guide=await res.json();
-    if(!guide||!Array.isArray(guide.sections))throw Error("bad guide");
-    if(title&&guide.title)title.textContent=String(guide.title);
-    if(reviewed)reviewed.textContent=guide.reviewed?"내용 확인일 "+String(guide.reviewed):"";
-    box.replaceChildren();
-    guide.sections.forEach(sec=>{
-      const card=document.createElement("article");card.className="guide-card";if(sec.id)card.id="guide-"+String(sec.id).replace(/[^a-z0-9-]/gi,"");
-      const h=document.createElement("h3");h.textContent=String(sec.title||"");card.append(h);
-      const ul=document.createElement("ul");(Array.isArray(sec.items)?sec.items:[]).forEach(t=>{const li=document.createElement("li");li.textContent=String(t);ul.append(li);});card.append(ul);
-      const links=(Array.isArray(sec.sources)?sec.sources:[]).map(src=>({href:safeHttpsUrl(src&&src.url),label:String((src&&src.label)||"")})).filter(x=>x.href&&x.label);
-      if(links.length){const p=document.createElement("p");p.className="guide-sources";p.append("출처·바로가기: ");links.forEach((l,i)=>{const a=document.createElement("a");a.href=l.href;a.target="_blank";a.rel="noopener";a.textContent=l.label;if(i)p.append(" · ");p.append(a);});card.append(p);}
-      box.append(card);
-    });
-  }catch(e){
-    box.replaceChildren();const p=document.createElement("p");p.className="chips-empty";p.textContent="입소 안내를 불러오지 못했습니다. 임신육아종합포털 아이사랑(www.childcare.go.kr, 1566-3232)에서 확인하세요.";box.append(p);
-  }
-}
-loadAdmissionGuide();
+renderGuide({url:"content/admission-guide.json",box:document.querySelector("#admissionGuide"),title:document.querySelector("#admissionGuideTitle"),reviewed:document.querySelector("#admissionGuideReviewed"),fallback:"입소 안내를 불러오지 못했습니다. 임신육아종합포털 아이사랑(www.childcare.go.kr, 1566-3232)에서 확인하세요."});
