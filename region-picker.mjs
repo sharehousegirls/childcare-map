@@ -37,8 +37,10 @@ export function buildRegionTree(rows) {
     entry.count += 1;
     if (sigungu) {
       const region = `${sido} ${sigungu}`;
-      const child = entry.sigungus.get(region) || { name: sigungu, region, count: 0 };
+      const child = entry.sigungus.get(region) || { name: sigungu, region, count: 0, dongs: new Map() };
       child.count += 1;
+      const dong = typeof row.dong === "string" ? row.dong.trim() : "";
+      if (dong) child.dongs.set(dong, (child.dongs.get(dong) || 0) + 1);
       entry.sigungus.set(region, child);
     }
   }
@@ -46,7 +48,14 @@ export function buildRegionTree(rows) {
   for (const entry of [...bySido.values()].sort((a, b) => a.sido.localeCompare(b.sido, "ko"))) {
     tree[regionLevel(entry.sido)].push({
       ...entry,
-      sigungus: [...entry.sigungus.values()].sort((a, b) => a.name.localeCompare(b.name, "ko")),
+      sigungus: [...entry.sigungus.values()]
+        .map(child => ({
+          ...child,
+          dongs: [...child.dongs.entries()]
+            .map(([name, count]) => ({ name, count }))
+            .sort((a, b) => a.name.localeCompare(b.name, "ko")),
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name, "ko")),
     });
   }
   return tree;
@@ -57,17 +66,32 @@ export function sidoSelectionValue(sido) {
   return `sido:${sido}`;
 }
 
+export function dongSelectionValue(region, dong) {
+  return `dong:${region}|${dong}`;
+}
+
 export function parseSelection(selection) {
   const value = typeof selection === "string" ? selection : "all";
   if (value === "all" || !value) return { kind: "all" };
   if (value.startsWith("sido:")) return { kind: "sido", sido: value.slice(5) };
+  if (value.startsWith("dong:")) {
+    const body = value.slice(5);
+    const cut = body.lastIndexOf("|");
+    if (cut > 0) return { kind: "dong", region: body.slice(0, cut), dong: body.slice(cut + 1) };
+  }
   return { kind: "region", region: value };
 }
 
-/** True when a facility (region + sido) or region record (name + district) is inside the selection. */
-export function matchesSelection(selection, regionName, sido) {
+/** True when a facility (region + sido + dong) or region record (name + district) is inside the
+ * selection. For a dong selection, callers without a dong argument (region records) match on
+ * the parent region. */
+export function matchesSelection(selection, regionName, sido, dong) {
   const parsed = parseSelection(selection);
   if (parsed.kind === "all") return true;
+  if (parsed.kind === "dong") {
+    if (regionName !== parsed.region) return false;
+    return dong === undefined ? true : dong === parsed.dong;
+  }
   if (parsed.kind === "sido") {
     if (sido) return sido === parsed.sido;
     return typeof regionName === "string" && regionName.startsWith(`${parsed.sido} `);
@@ -80,5 +104,6 @@ export function selectionLabel(selection) {
   const parsed = parseSelection(selection);
   if (parsed.kind === "all") return "전체 지역";
   if (parsed.kind === "sido") return `${parsed.sido} 전체`;
+  if (parsed.kind === "dong") return `${parsed.region} ${parsed.dong}`;
   return parsed.region;
 }

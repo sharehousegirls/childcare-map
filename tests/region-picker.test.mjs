@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildRegionTree, matchesSelection, parseSelection, regionLevel, selectionLabel, shortSidoName, sidoSelectionValue,
+  buildRegionTree, dongSelectionValue, matchesSelection, parseSelection, regionLevel, selectionLabel, shortSidoName, sidoSelectionValue,
 } from "../region-picker.mjs";
 
 const rows = [
-  { sido: "서울특별시", sigungu: "종로구", region: "서울특별시 종로구" },
+  { sido: "서울특별시", sigungu: "종로구", region: "서울특별시 종로구", dong: "사직동" },
   { sido: "서울특별시", sigungu: "강남구", region: "서울특별시 강남구" },
   { sido: "서울특별시", sigungu: "강남구", region: "서울특별시 강남구" },
   { sido: "대구광역시", sigungu: "중구", region: "대구광역시 중구" },
@@ -51,4 +51,17 @@ test("selection parsing and labels", () => {
   assert.equal(selectionLabel("all"), "전체 지역");
   assert.equal(shortSidoName("경상북도"), "경북");
   assert.equal(shortSidoName("알수없음"), "알수없음");
+});
+
+test("dong level: tree, selection and matching", () => {
+  const tree = buildRegionTree(rows);
+  const jongno = tree.city.find(e => e.sido === "서울특별시").sigungus.find(s => s.name === "종로구");
+  assert.deepEqual(jongno.dongs, [{ name: "사직동", count: 1 }]);
+  const sel = dongSelectionValue("서울특별시 종로구", "사직동");
+  assert.deepEqual(parseSelection(sel), { kind: "dong", region: "서울특별시 종로구", dong: "사직동" });
+  assert.equal(matchesSelection(sel, "서울특별시 종로구", "서울특별시", "사직동"), true);
+  assert.equal(matchesSelection(sel, "서울특별시 종로구", "서울특별시", "청운효자동"), false);
+  assert.equal(matchesSelection(sel, "서울특별시 종로구", "서울특별시", null), false);
+  assert.equal(matchesSelection(sel, "서울특별시 종로구", "서울특별시"), true); // region record
+  assert.equal(selectionLabel(sel), "서울특별시 종로구 사직동");
 });
