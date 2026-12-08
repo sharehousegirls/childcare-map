@@ -109,3 +109,4 @@ footer{flex-wrap:wrap;gap:6px}
 .toggle-chip input:focus-visible+span{outline:3px solid #2563eb;outline-offset:2px}
 .filters .toggle-chip{grid-column:auto}
 @media(max-width:800px){.filters .toggle-chip{grid-column:1/-1}}
+.facility-badge.unknown{background:#f1f5f9;color:#64748b}

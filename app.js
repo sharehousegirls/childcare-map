@@ -128,7 +128,7 @@ function renderFacilities(){
       f.ages.forEach((v,i)=>{const cell=document.createElement("div");cell.className="age-cell"+(v>0?" has-wait":"");const l=document.createElement("small");l.textContent=labels[i];const n=document.createElement("strong");n.textContent=v==null?"-":Number(v).toLocaleString();cell.append(l,n);grid.append(cell);});
       ageBox.append(grid);details.append(ageBox);
     }
-    const badge=document.createElement("span");badge.className="facility-badge"+(isNoWait(f)?" zero":"");
+    const badge=document.createElement("span");badge.className="facility-badge"+(isNoWait(f)?" zero":f.waiting==null?" unknown":"");
     badge.textContent=f.waiting==null?(isNoRecord(f)?"대기 기록 없음":liveData?"대기 정보 없음":"대기 확인 불가"):(liveData?"대기 "+Number(f.waiting).toLocaleString()+"명":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
     const save=document.createElement("button");save.type="button";save.className="saved-facility-save";
     const facilityId=typeof f.facilityId==="string"?f.facilityId.trim():"";
