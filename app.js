@@ -261,9 +261,9 @@ function renderMap(){
   const mapEl=document.querySelector("#facilityMap"),statusMap=document.querySelector("#mapStatus");
   if(!mapEl)return;
   if(!liveData){statusMap.textContent="실제 데이터가 연결되지 않아 지도를 표시하지 않습니다.";mapEl.hidden=true;return;}
-  if(typeof window.L==="undefined"){statusMap.textContent="지도 라이브러리를 불러오지 못했습니다. 아래 목록에서 시설을 확인하세요.";mapEl.hidden=true;return;}
   const anyCoords=facilities.some(f=>Number.isFinite(f.latitude)&&Number.isFinite(f.longitude));
   if(!anyCoords){statusMap.textContent="현재 연결된 데이터(전국 어린이집 정보조회)에는 좌표가 없어 지도를 표시하지 않습니다. 대기·좌표 데이터 승인 후 지도가 켜집니다. 아래 목록에서 시설을 확인하세요.";mapEl.hidden=true;return;}
+  if(typeof window.L==="undefined"){statusMap.textContent="지도 라이브러리를 불러오지 못했습니다. 아래 목록에서 시설을 확인하세요.";mapEl.hidden=true;return;}
   mapEl.hidden=false;
   if(!facilityMap){
     facilityMap=window.L.map(mapEl,{scrollWheelZoom:false}).setView([35.87,128.6],11);
