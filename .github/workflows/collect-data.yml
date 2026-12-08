@@ -2,6 +2,8 @@ name: Collect childcare data
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feat/switch-to-030]  # TEMP: first run before merge; remove before merging
   schedule:
     # Daily at 04:23 KST (19:23 UTC).
     - cron: "23 19 * * *"
@@ -22,13 +24,13 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-      # cpmsapi021 (basic nationwide list) until cpmsapi030 (waitlist/coordinates)
-      # returns real data on an operating account; then switch --service.
+      # cpmsapi030 (어린이집별 기본정보 조회, operating account since 2026-12-08):
+      # waitlist by age, coordinates, enrolment, status and source date.
       - name: Collect Seoul and Daegu facilities
         env:
           KOREACHILDCARE_INFO_API: ${{ secrets.KOREACHILDCARE_INFO_API }}
           CHILDCARE_API: ${{ secrets.CHILDCARE_API }}
-        run: python backend/app/collector.py --service cpmsapi021 --out data/facilities.json
+        run: python backend/app/collector.py --service cpmsapi030 --out data/facilities.json
       - name: Commit snapshot if changed
         run: |
           if git diff --quiet -- data/facilities.json && git ls-files --error-unmatch data/facilities.json >/dev/null 2>&1; then

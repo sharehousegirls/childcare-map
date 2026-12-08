@@ -275,7 +275,7 @@ def build_snapshot(results: dict[str, dict], collected_at: datetime, service: st
                 k for k in ("wait_total", "latitude", "enrolled", "data_date", "type")
                 if any(f.get(k) is not None for f in facilities)
             ),
-            "account_note": "개발계정 데이터라 시군구별 최대 50곳만 포함되며 전체 현황이 아닙니다. 현재 수집 지역: 서울·대구.",
+            "account_note": "현재 수집 지역은 서울·대구입니다. 전국 확대를 준비하고 있습니다.",
         },
     }
 
