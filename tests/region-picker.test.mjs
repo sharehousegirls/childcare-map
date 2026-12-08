@@ -65,3 +65,19 @@ test("dong level: tree, selection and matching", () => {
   assert.equal(matchesSelection(sel, "서울특별시 종로구", "서울특별시"), true); // region record
   assert.equal(selectionLabel(sel), "서울특별시 종로구 사직동");
 });
+
+test("sigungu and dong kinds group chips", async () => {
+  const { sigunguKind, dongKind, groupByKind } = await import("../region-picker.mjs");
+  assert.equal(sigunguKind("종로구"), "구");
+  assert.equal(sigunguKind("서구(구)"), "구");
+  assert.equal(sigunguKind("달성군"), "군");
+  assert.equal(sigunguKind("포항시"), "시");
+  assert.equal(sigunguKind("청주시 서원구"), "시");
+  assert.equal(sigunguKind("수원시장안구"), "시");
+  assert.equal(dongKind("남산동"), "동");
+  assert.equal(dongKind("신문로2가"), "동");
+  assert.equal(dongKind("가평읍"), "읍");
+  assert.equal(dongKind("상면"), "면");
+  const g = groupByKind(["달성군", "중구", "동구"], sigunguKind, ["구", "시", "군"]);
+  assert.deepEqual(g.map(x => [x.kind, x.items]), [["구", ["중구", "동구"]], ["군", ["달성군"]]]);
+});

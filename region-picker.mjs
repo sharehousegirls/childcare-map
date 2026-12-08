@@ -107,3 +107,31 @@ export function selectionLabel(selection) {
   if (parsed.kind === "dong") return `${parsed.region} ${parsed.dong}`;
   return parsed.region;
 }
+
+/** Sub-group of a 시군구 chip: "구" (자치구), "시" (시, and 일반구 inside a 시 such as
+ * "청주시 서원구" or "수원시장안구"), or "군". */
+export function sigunguKind(name) {
+  const n = typeof name === "string" ? name.replace("(구)", "").trim() : "";
+  if (n.endsWith("군")) return "군";
+  if (/시\s*\S+구$/.test(n) || n.endsWith("시")) return "시";
+  return "구";
+}
+
+/** Sub-group of a 동 chip: "읍", "면", or "동" (동·가 and the rest). */
+export function dongKind(name) {
+  const n = typeof name === "string" ? name.trim() : "";
+  if (n.endsWith("읍")) return "읍";
+  if (n.endsWith("면")) return "면";
+  return "동";
+}
+
+/** Split items into ordered groups by kind, dropping empty groups. */
+export function groupByKind(items, kindOf, order) {
+  const groups = new Map(order.map(k => [k, []]));
+  for (const item of items) {
+    const k = kindOf(item);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(item);
+  }
+  return [...groups.entries()].filter(([, list]) => list.length).map(([kind, list]) => ({ kind, items: list }));
+}
