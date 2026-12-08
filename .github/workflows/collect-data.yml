@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: collect-data
@@ -54,3 +55,46 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update childcare data snapshot ($(date -u +%Y-%m-%dT%H:%MZ))"
           git push
+
+  # Failure alert by email only (no notice on the site): an issue assigned to the
+  # repository owner triggers GitHub's notification email. Repeated failures add a
+  # comment to the same open issue; the next successful run closes it.
+  alert:
+    needs: collect
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.collect.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - name: Open, update or close the collection-failure issue
+        run: |
+          LABEL="collect-failure"
+          gh label create "$LABEL" --color B60205 --description "자동 수집 실패 알림" 2>/dev/null || true
+          OPEN=$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number')
+          NOW=$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')
+          if [ "$RESULT" = "success" ]; then
+            if [ -n "$OPEN" ]; then
+              gh issue close "$OPEN" --comment "✅ $NOW 자동 수집이 다시 성공했습니다. ($RUN_URL)"
+            fi
+            exit 0
+          fi
+          BODY="❌ $NOW 어린이집 데이터 자동 수집이 실패했습니다 (결과: $RESULT).
+
+          - 실행 기록: $RUN_URL
+          - 사이트는 마지막으로 성공한 데이터를 계속 보여줍니다.
+          - 흔한 원인: 하루 호출 한도(INFO-300), 인증키 만료(INFO-400), API 서버 오류."
+          if [ -n "$OPEN" ]; then
+            gh issue comment "$OPEN" --body "$BODY"
+            gh issue edit "$OPEN" --add-assignee "$OWNER" || true
+          else
+            gh issue create --title "자동 수집 실패 알림" --label "$LABEL" --assignee "$OWNER" --body "$BODY" \
+              || gh issue create --title "자동 수집 실패 알림" --label "$LABEL" --body "@$OWNER $BODY"
+          fi
+
