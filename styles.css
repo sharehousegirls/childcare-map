@@ -126,3 +126,12 @@ footer{flex-wrap:wrap;gap:6px}
 .chip-group-label{padding-top:9px;font-size:12px;font-weight:700;color:var(--muted)}
 .picker-step .chip-groups>.chips:first-child{margin-bottom:2px}
 @media(max-width:520px){.chip-group{grid-template-columns:1fr}.chip-group-label{padding-top:0}}
+
+/* Compact steps 2-3: one dropdown each (2026-12-09) */
+.picker-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.picker-row .picker-step h3{margin-bottom:8px}
+.picker-select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:15px;color:var(--ink)}
+.picker-row .chips-empty{margin-top:6px;font-size:12px}
+@media(max-width:700px){.picker-row{grid-template-columns:1fr}}
+.waitlist-notice{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#eef5ff;color:#1e3a8a;font-size:13px;line-height:1.6}
+.waitlist-notice a{color:var(--accent);font-weight:700}

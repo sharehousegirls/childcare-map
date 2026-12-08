@@ -329,36 +329,45 @@ function selectedRegionRecords(){
   return regions.filter(r=>matchesSelection(sel,r.name,r.district));
 }
 function renderPicker(){
-  const cityEl=document.querySelector("#cityChips"),provEl=document.querySelector("#provinceChips"),note=document.querySelector("#pickerMissingNote");
-  const block=document.querySelector("#sigunguBlock"),sigEl=document.querySelector("#sigunguChips"),sigHeading=document.querySelector("#sigunguHeading");
-  if(!cityEl)return;
+  const sidoSel=document.querySelector("#sidoSelect"),note=document.querySelector("#pickerMissingNote");
+  const block=document.querySelector("#sigunguBlock"),sigSel=document.querySelector("#sigunguSelect"),sigHeading=document.querySelector("#sigunguHeading");
+  const dongBlock=document.querySelector("#dongBlock"),dongSel=document.querySelector("#dongSelect"),dongHeading=document.querySelector("#dongHeading"),dongNote=document.querySelector("#dongNote");
+  if(!sidoSel)return;
   const tree=buildRegionTree(facilities),sel=parseSelection(selectedRegion());
   const activeRegion=sel.kind==="region"||sel.kind==="dong"?sel.region:"";
   const activeSido=sel.kind==="sido"?sel.sido:activeRegion?(facilities.find(f=>f.region===activeRegion)?.sido||""):"";
-  if(!tree.city.length&&!tree.province.length){const db=document.querySelector("#dongBlock");if(db)db.hidden=true;regionSelect.hidden=false;cityEl.replaceChildren();provEl.replaceChildren();note.textContent="시·도 정보가 없는 예시 데이터입니다. 아래 목록에서 지역을 고르세요.";block.hidden=true;return;}
-  regionSelect.hidden=true;
-  const fill=(el,list,emptyText)=>{el.replaceChildren();if(!list.length){const p=document.createElement("span");p.className="chips-empty";p.textContent=emptyText;el.append(p);return;}list.forEach(e=>el.append(chip(e.label,sidoSelectionValue(e.sido),e.count,e.sido===activeSido)));};
-  cityEl.replaceChildren(chip("전체","all",facilities.length,sel.kind==="all"));
-  tree.city.forEach(e=>cityEl.append(chip(e.label,sidoSelectionValue(e.sido),e.count,e.sido===activeSido)));
-  fill(provEl,tree.province,"아직 수집된 도 지역이 없습니다 (준비 중)");
+  const hideSteps=()=>{block.hidden=true;dongBlock.hidden=true;};
+  if(!tree.city.length&&!tree.province.length){hideSteps();sidoSel.closest(".picker-step").hidden=true;regionSelect.hidden=false;note.textContent="시·도 정보가 없는 예시 데이터입니다. 아래 목록에서 지역을 고르세요.";return;}
+  regionSelect.hidden=true;sidoSel.closest(".picker-step").hidden=false;
+  // Step 1: one dropdown, grouped 특별시·광역시 / 도.
+  const sidoOpt=e=>({value:sidoSelectionValue(e.sido),label:e.label+" ("+e.count.toLocaleString()+")"});
+  fillSelect(sidoSel,[{value:"all",label:"전국 ("+facilities.length.toLocaleString()+")"}],
+    [{label:"특별시·광역시",options:tree.city.map(sidoOpt)},{label:"도",options:tree.province.map(sidoOpt)}].filter(g=>g.options.length),
+    activeSido?sidoSelectionValue(activeSido):"all");
   note.textContent=liveData?"현재 데이터가 수집된 지역만 표시합니다.":"";
   const entry=[...tree.city,...tree.province].find(e=>e.sido===activeSido);
-  if(!entry){block.hidden=true;const db=document.querySelector("#dongBlock");if(db)db.hidden=true;return;}
-  block.hidden=false;sigHeading.textContent=entry.sido+" · 구·시·군";
-  sigEl.replaceChildren();
-  const sigAll=document.createElement("div");sigAll.className="chips";sigAll.append(chip(entry.label+" 전체",sidoSelectionValue(entry.sido),entry.count,sel.kind==="sido"));sigEl.append(sigAll);
-  groupByKind(entry.sigungus,g=>sigunguKind(g.name),["구","시","군"]).forEach(group=>sigEl.append(chipGroup(group.kind,group.items.map(g=>chip(g.name,g.region,g.count,activeRegion===g.region)))));
-  const dongBlock=document.querySelector("#dongBlock"),dongEl=document.querySelector("#dongChips"),dongHeading=document.querySelector("#dongHeading");
-  if(!dongBlock)return;
+  if(!entry){hideSteps();return;}
+  // Step 2: one dropdown for 구·시·군 (grouped), Step 3: one dropdown for 동·읍·면 (grouped).
+  block.hidden=false;sigHeading.textContent=entry.label+" 구·시·군";
+  fillSelect(sigSel,[{value:sidoSelectionValue(entry.sido),label:entry.label+" 전체 ("+entry.count.toLocaleString()+")"}],
+    groupByKind(entry.sigungus,g=>sigunguKind(g.name),["구","시","군"]).map(group=>({label:group.kind,options:group.items.map(g=>({value:g.region,label:g.name+" ("+g.count.toLocaleString()+")"}))})),
+    activeRegion||sidoSelectionValue(entry.sido));
   const g=entry.sigungus.find(x=>x.region===activeRegion);
   if(!g||!g.dongs.length){dongBlock.hidden=true;return;}
-  dongBlock.hidden=false;dongHeading.textContent=g.name+" · 동·읍·면";
-  dongEl.replaceChildren();
-  const dongAll=document.createElement("div");dongAll.className="chips";dongAll.append(chip(g.name+" 전체",g.region,g.count,sel.kind==="region"));dongEl.append(dongAll);
-  groupByKind(g.dongs,d=>dongKind(d.name),["동","읍","면"]).forEach(group=>dongEl.append(chipGroup(group.kind,group.items.map(d=>chip(d.name,dongSelectionValue(g.region,d.name),d.count,sel.kind==="dong"&&sel.dong===d.name)))));
+  dongBlock.hidden=false;dongHeading.textContent=g.name+" 동·읍·면";
+  fillSelect(dongSel,[{value:g.region,label:g.name+" 전체 ("+g.count.toLocaleString()+")"}],
+    groupByKind(g.dongs,d=>dongKind(d.name),["동","읍","면"]).map(group=>({label:group.kind,options:group.items.map(d=>({value:dongSelectionValue(g.region,d.name),label:d.name+" ("+d.count.toLocaleString()+")"}))})),
+    sel.kind==="dong"?dongSelectionValue(g.region,sel.dong):g.region);
   const unknown=g.count-g.dongs.reduce((a,d)=>a+d.count,0);
-  if(unknown>0){const n=document.createElement("p");n.className="chips-empty";n.textContent="동 미확인 "+unknown.toLocaleString()+"곳은 구 전체에서 볼 수 있습니다.";dongEl.append(n);}
+  dongNote.textContent=unknown>0?"동 미확인 "+unknown.toLocaleString()+"곳은 "+g.name+" 전체에서 볼 수 있습니다.":"";
 }
+function fillSelect(selectEl,top,groups,value){
+  selectEl.replaceChildren();
+  top.forEach(o=>{const opt=document.createElement("option");opt.value=o.value;opt.textContent=o.label;selectEl.append(opt);});
+  groups.forEach(gr=>{const og=document.createElement("optgroup");og.label=gr.label;gr.options.forEach(o=>{const opt=document.createElement("option");opt.value=o.value;opt.textContent=o.label;og.append(opt);});selectEl.append(og);});
+  selectEl.value=value;
+}
+
 function renderTitles(){
   const label=selectionLabel(selectedRegion());
   const set=(id,t)=>{const el=document.querySelector(id);if(el)el.textContent=t;};
@@ -370,6 +379,9 @@ function selectRegion(value){
   regionSelect.value=exists?value:"all";focusedFacilityId=null;render();
 }
 document.querySelector(".picker")?.addEventListener("click",event=>{const b=event.target.closest("button[data-region]");if(b)selectRegion(b.dataset.region);});
+document.querySelector("#sidoSelect")?.addEventListener("change",event=>selectRegion(event.target.value));
+document.querySelector("#sigunguSelect")?.addEventListener("change",event=>selectRegion(event.target.value));
+document.querySelector("#dongSelect")?.addEventListener("change",event=>selectRegion(event.target.value));
 // Single page (tabs removed 2026-12-09): buttons scroll between the picker and the list.
 function scrollToId(id){const el=document.querySelector(id);if(el&&el.scrollIntoView)el.scrollIntoView({behavior:"smooth",block:"start"});}
 document.querySelector("#goWaitlist")?.addEventListener("click",()=>scrollToId("#facilities"));
