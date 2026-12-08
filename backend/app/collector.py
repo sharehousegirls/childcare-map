@@ -29,6 +29,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -60,13 +61,18 @@ SEOUL_ARCODES = {
 ARCODES_FILE = Path(__file__).with_name("arcodes.json")
 
 
-def load_regions() -> dict[str, tuple[str, str]]:
+def load_regions(include_all_legacy: bool = False) -> dict[str, tuple[str, str]]:
+    """Current codes plus the historical codes known to return data ("active_legacy").
+    include_all_legacy=True probes every historical code (discovery run)."""
     try:
         data = json.loads(ARCODES_FILE.read_text(encoding="utf-8"))
         codes = {k: (v["sido"], v["sigungu"]) for k, v in data["codes"].items()}
-        # Historical codes still used by the childcare system for some facilities.
-        for k, v in (data.get("legacy_codes") or {}).items():
-            codes.setdefault(k, (v["sido"], v["sigungu"]))
+        legacy = data.get("legacy_codes") or {}
+        wanted = legacy.keys() if include_all_legacy else (data.get("active_legacy") or [])
+        for k in wanted:
+            v = legacy.get(k)
+            if v:
+                codes.setdefault(k, (v["sido"], v["sigungu"]))
         if codes:
             return codes
     except (OSError, ValueError, KeyError, TypeError):
@@ -249,12 +255,12 @@ def parse_response(body: bytes, arcode: str | None = None) -> tuple[str | None, 
     return code, items
 
 
-def fetch_arcode(key: str, arcode: str, service: str = "cpmsapi030", timeout: int = 40) -> tuple[str | None, list[dict]]:
+def fetch_arcode(key: str, arcode: str, service: str = "cpmsapi030", timeout: int = 25) -> tuple[str | None, list[dict]]:
     query = urllib.parse.urlencode({"key": key, "arcode": arcode})
     endpoint = ENDPOINT_TEMPLATE.format(s=service)
     request = urllib.request.Request(endpoint + "?" + query, headers={"Accept": "application/xml"})
     last_error = "unknown"
-    for attempt in range(3):
+    for attempt in range(2):
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return parse_response(response.read(20_000_000), arcode)
@@ -386,6 +392,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", default="data/facilities.json")
     parser.add_argument("--service", default="cpmsapi021", choices=sorted(SERVICES))
     parser.add_argument("--key-env", default=None)
+    parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--time-budget-min", type=float, default=50)
+    parser.add_argument("--probe-legacy", action="store_true",
+                        help="probe every historical code and record those returning data in arcodes.json")
     args = parser.parse_args(argv)
     args.key_env = args.key_env or SERVICES[args.service]["key_env"]
 
@@ -394,25 +404,50 @@ def main(argv: list[str] | None = None) -> int:
         print(f"BLOCKED: environment variable {args.key_env} is empty.")
         return 1
 
+    regions = load_regions(include_all_legacy=args.probe_legacy)
+    print(f"REGIONS: {len(regions)} codes, workers {args.workers}, budget {args.time_budget_min} min", flush=True)
+    deadline = time.monotonic() + args.time_budget_min * 60
     results: dict[str, dict] = {}
-    try:
-        for arcode, (sido, name) in REGIONS.items():
-            name = f"{sido} {name}"
-            try:
-                code, items = fetch_arcode(key, arcode, args.service)
-            except RuntimeError as exc:
-                results[arcode] = {"name": name, "status": f"request_failed:{exc}", "items": []}
-                print(f"{arcode} {name}: request failed ({exc})")
-                continue
-            if code and code in FATAL_CODES:
-                raise FatalApiError(f"{code} {API_MESSAGES[code]}")
-            status = API_MESSAGES.get(code, code) if code else "ok"
-            results[arcode] = {"name": name, "status": status, "items": items}
-            print(f"{arcode} {name}: {status}, {len(items)} records")
-            time.sleep(0.3)
-    except FatalApiError as exc:
-        print(f"FAIL: {exc}. Existing snapshot left unchanged.")
+    fatal: list[str] = []
+
+    def work(arcode: str) -> tuple[str, dict]:
+        sido, sigungu = regions[arcode]
+        name = f"{sido} {sigungu}"
+        if fatal:
+            return arcode, {"name": name, "status": "skipped_after_fatal", "items": []}
+        if time.monotonic() > deadline:
+            return arcode, {"name": name, "status": "skipped_time_budget", "items": []}
+        try:
+            code, items = fetch_arcode(key, arcode, args.service)
+        except RuntimeError as exc:
+            return arcode, {"name": name, "status": f"request_failed:{exc}", "items": []}
+        if code and code in FATAL_CODES:
+            fatal.append(f"{code} {API_MESSAGES[code]}")
+        status = API_MESSAGES.get(code, code) if code else "ok"
+        return arcode, {"name": name, "status": status, "items": items}
+
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        futures = [pool.submit(work, code) for code in regions]
+        for done, fut in enumerate(as_completed(futures), 1):
+            arcode, res = fut.result()
+            results[arcode] = res
+            print(f"[{done}/{len(regions)}] {arcode} {res['name']}: {res['status']}, {len(res['items'])} records", flush=True)
+    if fatal:
+        print(f"FAIL: {fatal[0]}. Existing snapshot left unchanged.", flush=True)
         return 1
+    # Keep REGIONS order (current codes first) so dedupe prefers current codes.
+    results = {code: results[code] for code in regions if code in results}
+    skipped = sum(1 for r in results.values() if r["status"] == "skipped_time_budget")
+    if skipped:
+        print(f"WARN: {skipped} regions skipped by the time budget.", flush=True)
+
+    if args.probe_legacy:
+        legacy_hits = sorted(code for code, r in results.items() if r["items"] and code not in json.loads(
+            ARCODES_FILE.read_text(encoding="utf-8"))["codes"])
+        data = json.loads(ARCODES_FILE.read_text(encoding="utf-8"))
+        data["active_legacy"] = legacy_hits
+        ARCODES_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=0), encoding="utf-8")
+        print(f"ACTIVE LEGACY CODES: {len(legacy_hits)} {legacy_hits}", flush=True)
 
     snapshot = build_snapshot(results, datetime.now(timezone.utc), args.service)
     if snapshot["count"] == 0:

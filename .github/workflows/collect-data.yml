@@ -2,9 +2,11 @@ name: Collect childcare data
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/nationwide-status-filter]  # TEMP: first run before merge; remove before merging
-    paths: [backend/app/arcodes.json]
+    inputs:
+      probe_legacy:
+        description: "Probe every historical sigungu code and record those returning data (slow; occasional)"
+        type: boolean
+        default: false
   schedule:
     # Daily at 04:23 KST (19:23 UTC).
     - cron: "23 19 * * *"
@@ -19,7 +21,7 @@ concurrency:
 jobs:
   collect:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -31,15 +33,19 @@ jobs:
         env:
           KOREACHILDCARE_INFO_API: ${{ secrets.KOREACHILDCARE_INFO_API }}
           CHILDCARE_API: ${{ secrets.CHILDCARE_API }}
-        run: python backend/app/collector.py --service cpmsapi030 --out data/facilities.json
+          PYTHONUNBUFFERED: "1"
+        run: |
+          EXTRA=""
+          if [ "${{ inputs.probe_legacy }}" = "true" ]; then EXTRA="--probe-legacy"; fi
+          python backend/app/collector.py --service cpmsapi030 --out data/facilities.json --workers 4 --time-budget-min 50 $EXTRA
       - name: Commit snapshot if changed
         run: |
-          if git diff --quiet -- data/facilities.json && git ls-files --error-unmatch data/facilities.json >/dev/null 2>&1; then
+          git add data/facilities.json backend/app/arcodes.json
+          if git diff --cached --quiet; then
             echo "No data change."
             exit 0
           fi
           git config user.name "childcare-data-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/facilities.json
           git commit -m "Update childcare data snapshot ($(date -u +%Y-%m-%dT%H:%MZ))"
           git push

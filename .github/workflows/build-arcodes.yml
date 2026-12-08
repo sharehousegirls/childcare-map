@@ -2,9 +2,6 @@ name: Build nationwide sigungu codes
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/nationwide-status-filter]  # TEMP
-    paths: [scripts/build_arcodes.py]
 
 permissions:
   contents: write
