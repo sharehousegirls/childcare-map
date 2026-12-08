@@ -68,7 +68,12 @@ def load_regions(include_all_legacy: bool = False) -> dict[str, tuple[str, str]]
         data = json.loads(ARCODES_FILE.read_text(encoding="utf-8"))
         codes = {k: (v["sido"], v["sigungu"]) for k, v in data["codes"].items()}
         legacy = data.get("legacy_codes") or {}
-        wanted = legacy.keys() if include_all_legacy else (data.get("active_legacy") or [])
+        active = list(data.get("active_legacy") or [])
+        known_empty = set(data.get("legacy_no_data") or [])
+        # Always include historical codes not yet classified, so each daily run keeps
+        # classifying them (results are written back to arcodes.json). --probe-legacy
+        # re-checks the ones previously found empty as well.
+        wanted = active + [k for k in legacy if k not in active and (include_all_legacy or k not in known_empty)]
         for k in wanted:
             v = legacy.get(k)
             if v:
@@ -441,11 +446,16 @@ def main(argv: list[str] | None = None) -> int:
     if skipped:
         print(f"WARN: {skipped} regions skipped by the time budget.", flush=True)
 
-    if args.probe_legacy:
+    data_now = json.loads(ARCODES_FILE.read_text(encoding="utf-8")) if ARCODES_FILE.exists() else None
+    if data_now and any(code in (data_now.get("legacy_codes") or {}) for code in results):
         legacy_hits = sorted(code for code, r in results.items() if r["items"] and code not in json.loads(
             ARCODES_FILE.read_text(encoding="utf-8"))["codes"])
         data = json.loads(ARCODES_FILE.read_text(encoding="utf-8"))
-        data["active_legacy"] = legacy_hits
+        probed_empty = [code for code, r in results.items()
+                        if r["status"] == "no_results" and code not in data["codes"]]
+        data["active_legacy"] = sorted(set(data.get("active_legacy") or []) | set(legacy_hits))
+        data["legacy_no_data"] = sorted((set(data.get("legacy_no_data") or []) | set(probed_empty))
+                                        - set(data["active_legacy"]))
         ARCODES_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=0), encoding="utf-8")
         print(f"ACTIVE LEGACY CODES: {len(legacy_hits)} {legacy_hits}", flush=True)
 
