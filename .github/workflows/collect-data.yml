@@ -2,6 +2,8 @@ name: Collect childcare data (cpmsapi030)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feat/live-data-minimal]  # TEMP: first run before merge; remove before merging
   schedule:
     # Daily at 04:23 KST (19:23 UTC).
     - cron: "23 19 * * *"
