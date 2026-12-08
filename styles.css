@@ -135,3 +135,13 @@ footer{flex-wrap:wrap;gap:6px}
 @media(max-width:700px){.picker-row{grid-template-columns:1fr}}
 .waitlist-notice{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#eef5ff;color:#1e3a8a;font-size:13px;line-height:1.6}
 .waitlist-notice a{color:var(--accent);font-weight:700}
+/* 입소 안내 (content/admission-guide.json) */
+.guide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.guide-card{padding:16px;border:1px solid var(--line);border-radius:14px;background:#fff;scroll-margin-top:16px}
+.guide-card h3{margin:0 0 8px;font-size:15px}
+.guide-card ul{margin:0;padding-left:18px;color:var(--ink);font-size:13px;line-height:1.65}
+.guide-card li+li{margin-top:4px}
+.guide-sources{margin:10px 0 0;font-size:12px;color:var(--muted);line-height:1.6}
+.guide-sources a{color:var(--accent)}
+@media(max-width:800px){.guide-grid{grid-template-columns:1fr}}
+.picker-select:disabled{background:#f6f8fc;color:#94a3b8;cursor:not-allowed}

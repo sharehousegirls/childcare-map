@@ -6,7 +6,7 @@
   <meta name="description" content="지역별 어린이집 정보와 입소 대기 현황을 살펴보는 데이터 지도 서비스">
   <title>어린이집 지도 | 지역별 입소 대기 현황</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="styles.css?v=20261209-4">
+  <link rel="stylesheet" href="styles.css?v=20261209-6">
 </head>
 <body>
   <header class="topbar">
@@ -22,8 +22,8 @@
       <div class="picker" aria-label="지역 선택">
           <div class="picker-row">
             <div class="picker-step"><h3><span class="step-no">1</span><label for="sidoSelect">시·도</label></h3><select id="sidoSelect" class="picker-select"></select></div>
-            <div id="sigunguBlock" class="picker-step" hidden><h3><span class="step-no">2</span><label for="sigunguSelect" id="sigunguHeading">구·시·군</label></h3><select id="sigunguSelect" class="picker-select"></select></div>
-            <div id="dongBlock" class="picker-step" hidden><h3><span class="step-no">3</span><label for="dongSelect" id="dongHeading">동·읍·면</label></h3><select id="dongSelect" class="picker-select"></select><p id="dongNote" class="chips-empty"></p></div>
+            <div id="sigunguBlock" class="picker-step"><h3><span class="step-no">2</span><label for="sigunguSelect" id="sigunguHeading">구·시·군</label></h3><select id="sigunguSelect" class="picker-select"></select></div>
+            <div id="dongBlock" class="picker-step"><h3><span class="step-no">3</span><label for="dongSelect" id="dongHeading">읍·면·동</label></h3><select id="dongSelect" class="picker-select"></select><p id="dongNote" class="chips-empty"></p></div>
           </div>
           <p id="pickerMissingNote" class="picker-note"></p>
           <label class="sr-only" for="regionSelect">지역 선택</label>
@@ -45,11 +45,11 @@
     <section id="facilities" class="section">
       <div class="section-heading"><div><span class="eyebrow">WAITLIST</span><h2 id="waitlistTitle">어린이집 대기 현황</h2></div>
         <button id="changeRegion" type="button" class="secondary-button">지역 바꾸기 ↑</button></div>
-      <p class="waitlist-notice">ⓘ 대기 인원은 대기 중인 아이의 총수이며 <strong>내 아이의 순번이 아닙니다.</strong> 맞벌이·다자녀·한부모 등 입소 우선순위 대상이 먼저 입소하므로 실제 순번은 다를 수 있습니다. 내 아이의 대기 순번은 <a href="https://www.childcare.go.kr" target="_blank" rel="noopener">임신육아종합포털 아이사랑</a>에서 확인하세요(문의 1566-3232).</p>
+      <p class="waitlist-notice">ⓘ 대기 인원은 대기 중인 아이의 총수이며 <strong>내 아이의 순번이 아닙니다.</strong> 우선순위 대상이 먼저 입소합니다. <a href="#admission-guide">입소 우선순위·내 순번 확인 방법 보기</a></p>
         <div class="filters">
           <input id="facilitySearch" type="search" maxlength="100" placeholder="시설명 검색" aria-label="시설명 검색">
           <select id="typeFilter" aria-label="시설 유형"><option value="all">모든 유형</option><option>국공립</option><option>민간</option><option>가정</option><option>직장</option><option>사회복지법인</option><option>법인·단체등</option><option>협동</option></select>
-          <select id="statusFilter" aria-label="운영 상태"><option value="operating">운영 중</option><option value="휴지">휴지</option><option value="재개">재개</option><option value="폐지">폐지</option></select>
+          <select id="statusFilter" aria-label="운영 상태"><option value="operating">운영 중</option><option value="휴지">휴업</option><option value="재개">재개</option><option value="폐지">폐지</option></select>
           <label class="toggle-chip" title="대기 인원이 없는 시설만 보기"><input id="zeroFilter" type="checkbox"><span>대기 없음</span></label>
         </div>
         <div class="facility-list" id="facilityList"></div>
@@ -81,10 +81,14 @@
           <div id="savedFacilityList" class="saved-facility-list"></div>
         </div>
     </section>
+    <section id="admission-guide" class="section" aria-labelledby="admissionGuideTitle">
+      <div class="section-heading"><div><span class="eyebrow">GUIDE</span><h2 id="admissionGuideTitle">입소 안내</h2></div><span id="admissionGuideReviewed" class="demo-note"></span></div>
+      <div id="admissionGuide" class="guide-grid"><p class="chips-empty">안내를 불러오는 중입니다.</p></div>
+    </section>
     <div id="about" class="about section">
         <h2>서비스 안내</h2>
         <p>공공데이터(한국사회보장정보원 어린이집 정보공개포털)를 매일 수집해 보여줍니다. 데이터가 없는 값은 0으로 채우지 않고 '정보 없음'으로 표시합니다.</p>
-        <p>입소 대기 인원은 제공기관이 보고한 값이며, 제공기관이 대기 인원을 보내지 않은 시설은 '대기 없음'으로 표시합니다. 기본 화면은 운영 중(정상·재개)인 시설만 보여주며, 휴지·재개·폐지 시설은 어린이집 목록의 운영 상태 필터로 따로 볼 수 있습니다. 좌표가 시·도 범위를 벗어난 시설은 지도에서 제외하고 목록에만 표시합니다.</p>
+        <p>입소 대기 인원은 제공기관이 보고한 값이며, 제공기관이 대기 인원을 보내지 않은 시설은 '대기 없음'으로 표시합니다. 기본 화면은 운영 중(정상·재개)인 시설만 보여주며, 휴업·재개·폐지 시설은 어린이집 목록의 운영 상태 필터로 따로 볼 수 있습니다. 좌표가 시·도 범위를 벗어난 시설은 지도에서 제외하고 목록에만 표시합니다.</p>
       </div>
     <!-- Region cards and saved-region comparison are kept in the DOM (hidden) so existing logic keeps working. -->
     <div hidden aria-hidden="true">
@@ -99,6 +103,6 @@
   </main>
   <footer><span>어린이집 지도 · 베타</span><span>데이터 출처: 한국사회보장정보원 어린이집 정보공개포털 · 행정동 경계 admdongkor(CC BY 4.0, 통계청 SGIS) · 지도 © OpenStreetMap contributors</span></footer>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script type="module" src="app.js?v=20261209-4"></script>
+  <script type="module" src="app.js?v=20261209-6"></script>
 </body>
 </html>
