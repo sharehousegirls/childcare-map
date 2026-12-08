@@ -38,6 +38,13 @@ for _, r in allsgg.iterrows():
         legacy[code] = {"sido": str(r.get("sidonm") or "").strip(), "sigungu": str(r.get("name") or "").strip(),
                         "last_seen": str(r["version_key"])}
 print("LEGACY CODES:", len(legacy))
+# Keep the classification learned by the collector (active_legacy / legacy_no_data).
+try:
+    prev = json.load(open(out, encoding="utf-8"))
+except (OSError, ValueError):
+    prev = {}
 json.dump({"source": "admdongkor (CC BY 4.0; SGIS boundaries, KOGL Type 1)", "version": latest,
-           "codes": dict(sorted(codes.items())), "legacy_codes": dict(sorted(legacy.items()))},
+           "codes": dict(sorted(codes.items())), "legacy_codes": dict(sorted(legacy.items())),
+           "active_legacy": [c for c in prev.get("active_legacy", []) if c in legacy],
+           "legacy_no_data": [c for c in prev.get("legacy_no_data", []) if c in legacy]},
           open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
