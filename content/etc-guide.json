@@ -12,7 +12,10 @@
         "어린이집 평가 결과도 같은 포털에서 확인할 수 있습니다."
       ],
       "sources": [
-        {"label": "어린이집정보공개포털", "url": "https://info.childcare.go.kr"}
+        {
+          "label": "어린이집정보공개포털",
+          "url": "https://info.childcare.go.kr"
+        }
       ]
     },
     {
@@ -24,19 +27,14 @@
         "이 사이트는 위반 정보를 따로 옮겨 싣지 않습니다. 최신 공표 목록은 공식 포털에서 확인하세요."
       ],
       "sources": [
-        {"label": "어린이집정보공개포털 (위반사실 공표)", "url": "https://info.childcare.go.kr"},
-        {"label": "국가법령정보센터 영유아보육법", "url": "https://www.law.go.kr/법령/영유아보육법"}
-      ]
-    },
-    {
-      "id": "meals",
-      "title": "식단·급식",
-      "items": [
-        "어린이집 식단표는 공공 API로 제공되지 않아 이 사이트에서 보여드리지 못합니다.",
-        "급식 관리 현황은 정보공시에서, 실제 식단은 각 어린이집에 직접 문의하세요."
-      ],
-      "sources": [
-        {"label": "어린이집정보공개포털", "url": "https://info.childcare.go.kr"}
+        {
+          "label": "어린이집정보공개포털 (위반사실 공표)",
+          "url": "https://info.childcare.go.kr"
+        },
+        {
+          "label": "국가법령정보센터 영유아보육법",
+          "url": "https://www.law.go.kr/법령/영유아보육법"
+        }
       ]
     }
   ]
