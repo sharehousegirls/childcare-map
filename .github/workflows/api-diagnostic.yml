@@ -15,6 +15,14 @@ on:
         description: "Service code path segment, e.g. cpmsapi003"
         required: true
         default: "cpmsapi003"
+      secret_name:
+        description: "Which GitHub Secret holds the key for this service"
+        required: true
+        default: "API_SERVICE_KEY"
+        type: choice
+        options:
+          - API_SERVICE_KEY
+          - CHILDCARE_API
 
 permissions:
   contents: read
@@ -27,6 +35,8 @@ jobs:
       - name: Check API authentication and inspect response structure
         env:
           API_SERVICE_KEY: ${{ secrets.API_SERVICE_KEY }}
+          CHILDCARE_API: ${{ secrets.CHILDCARE_API }}
+          SECRET_NAME: ${{ inputs.secret_name }}
           KEY_PARAM: ${{ inputs.key_param }}
           ARCODE: ${{ inputs.arcode }}
           SERVICE: ${{ inputs.service }}
@@ -54,9 +64,14 @@ jobs:
               sys.exit(1)
 
           endpoint = f"https://api.childcare.go.kr/mediate/rest/{service}/{service}/request"
-          key = os.environ.get("API_SERVICE_KEY", "").strip()
+          secret_name = os.environ.get("SECRET_NAME", "API_SERVICE_KEY").strip()
+          if secret_name not in {"API_SERVICE_KEY", "CHILDCARE_API"}:
+              print("RESULT: BLOCKED - unsupported secret_name.")
+              sys.exit(1)
+          print(f"SECRET_USED: {secret_name}")
+          key = os.environ.get(secret_name, "").strip()
           if not key:
-              print("RESULT: BLOCKED - GitHub Secret API_SERVICE_KEY is empty or unavailable.")
+              print(f"RESULT: BLOCKED - GitHub Secret {secret_name} is empty or unavailable.")
               sys.exit(1)
 
           params = {key_param: key}
