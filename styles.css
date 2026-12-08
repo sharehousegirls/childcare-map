@@ -144,3 +144,4 @@ footer{flex-wrap:wrap;gap:6px}
 .guide-sources{margin:10px 0 0;font-size:12px;color:var(--muted);line-height:1.6}
 .guide-sources a{color:var(--accent)}
 @media(max-width:800px){.guide-grid{grid-template-columns:1fr}}
+.picker-select:disabled{background:#f6f8fc;color:#94a3b8;cursor:not-allowed}

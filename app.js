@@ -129,7 +129,7 @@ function renderFacilities(){
     const seats=[];if(f.capacity!=null)seats.push("정원 "+Number(f.capacity).toLocaleString()+"명");if(f.enrolled!=null)seats.push("현원 "+Number(f.enrolled).toLocaleString()+"명");
     if(seats.length)lines.push(seats.join(" · "));
     if(statusSel!=="operating"&&f.closedDate)lines.push("폐지일자: "+f.closedDate);
-    if(statusSel!=="operating"&&f.status==="휴지")lines.push("휴지 기간: "+(f.pauseBegin||"시작일 미확인")+" ~ "+(f.pauseEnd||"종료일 미확인"));
+    if(statusSel!=="operating"&&f.status==="휴지")lines.push("휴업 기간: "+(f.pauseBegin||"시작일 미확인")+" ~ "+(f.pauseEnd||"종료일 미확인"));
     const info=document.createElement("p");info.textContent=lines.join("\n");details.append(info);
     if(Array.isArray(f.ages)&&f.ages.some(v=>v!=null)){
       const labels=["0세","1세","2세","3세","4세","5세","6세+"];
@@ -149,7 +149,7 @@ function renderFacilities(){
     if(facilityId)save.dataset.saveFacility=facilityId;else save.title="시설 고유 ID가 없어 저장할 수 없습니다.";
     const head=document.createElement("div");head.className="facility-head";
     const actions=document.createElement("div");actions.className="facility-actions";actions.append(badge,save);
-    if(statusSel!=="operating"&&f.status&&f.status!=="정상"){const st=document.createElement("span");st.className="status-pill status-"+(f.status==="휴지"?"pause":"other");st.textContent=f.status==="휴지"?"휴지 중":f.status==="재개"?"운영 재개":f.status==="폐지"?"폐지":f.status;heading.append(" ",st);}
+    if(statusSel!=="operating"&&f.status&&f.status!=="정상"){const st=document.createElement("span");st.className="status-pill status-"+(f.status==="휴지"?"pause":"other");st.textContent=f.status==="휴지"?"휴업 중":f.status==="재개"?"운영 재개":f.status==="폐지"?"폐지":f.status;heading.append(" ",st);}
     head.append(heading,actions);card.append(head,details);facilityList.append(card);
   });
   if(total>LIMIT){const more=document.createElement("p");more.className="empty";more.textContent="총 "+total.toLocaleString()+"곳 중 "+LIMIT+"곳만 표시합니다. 지역을 선택하거나 시설명으로 검색하세요.";facilityList.append(more);}
@@ -336,30 +336,32 @@ function renderPicker(){
   const tree=buildRegionTree(facilities),sel=parseSelection(selectedRegion());
   const activeRegion=sel.kind==="region"||sel.kind==="dong"?sel.region:"";
   const activeSido=sel.kind==="sido"?sel.sido:activeRegion?(facilities.find(f=>f.region===activeRegion)?.sido||""):"";
-  const hideSteps=()=>{block.hidden=true;dongBlock.hidden=true;};
-  if(!tree.city.length&&!tree.province.length){hideSteps();sidoSel.closest(".picker-step").hidden=true;regionSelect.hidden=false;note.textContent="시·도 정보가 없는 예시 데이터입니다. 아래 목록에서 지역을 고르세요.";return;}
-  regionSelect.hidden=true;sidoSel.closest(".picker-step").hidden=false;
+  // Steps 2-3 always show; until their parent is chosen they hold a disabled "전체".
+  const idle=(selEl)=>{fillSelect(selEl,[{value:"",label:"전체"}],[],"");selEl.disabled=true;};
+  const hideSteps=()=>{idle(sigSel);idle(dongSel);dongNote.textContent="";};
+  if(!tree.city.length&&!tree.province.length){hideSteps();block.hidden=true;dongBlock.hidden=true;sidoSel.closest(".picker-step").hidden=true;regionSelect.hidden=false;note.textContent="시·도 정보가 없는 예시 데이터입니다. 아래 목록에서 지역을 고르세요.";return;}
+  regionSelect.hidden=true;sidoSel.closest(".picker-step").hidden=false;block.hidden=false;dongBlock.hidden=false;
   // Step 1: one dropdown, grouped 특별시·광역시 / 도.
   const sidoOpt=e=>({value:sidoSelectionValue(e.sido),label:e.label+" ("+e.count.toLocaleString()+")"});
-  fillSelect(sidoSel,[{value:"all",label:"전국 ("+facilities.length.toLocaleString()+")"}],
+  fillSelect(sidoSel,[{value:"all",label:"전체 ("+facilities.length.toLocaleString()+")"}],
     [{label:"특별시·광역시",options:tree.city.map(sidoOpt)},{label:"도",options:tree.province.map(sidoOpt)}].filter(g=>g.options.length),
     activeSido?sidoSelectionValue(activeSido):"all");
   note.textContent=liveData?"현재 데이터가 수집된 지역만 표시합니다.":"";
   const entry=[...tree.city,...tree.province].find(e=>e.sido===activeSido);
   if(!entry){hideSteps();return;}
   // Step 2: one dropdown for 구·시·군 (grouped), Step 3: one dropdown for 동·읍·면 (grouped).
-  block.hidden=false;sigHeading.textContent=entry.label+" 구·시·군";
-  fillSelect(sigSel,[{value:sidoSelectionValue(entry.sido),label:entry.label+" 전체 ("+entry.count.toLocaleString()+")"}],
+  sigSel.disabled=false;sigHeading.textContent="구·시·군";
+  fillSelect(sigSel,[{value:sidoSelectionValue(entry.sido),label:"전체 ("+entry.count.toLocaleString()+")"}],
     groupByKind(entry.sigungus,g=>sigunguKind(g.name),["구","시","군"]).map(group=>({label:group.kind,options:group.items.map(g=>({value:g.region,label:g.name+" ("+g.count.toLocaleString()+")"}))})),
     activeRegion||sidoSelectionValue(entry.sido));
   const g=entry.sigungus.find(x=>x.region===activeRegion);
-  if(!g||!g.dongs.length){dongBlock.hidden=true;return;}
-  dongBlock.hidden=false;dongHeading.textContent=g.name+" 동·읍·면";
-  fillSelect(dongSel,[{value:g.region,label:g.name+" 전체 ("+g.count.toLocaleString()+")"}],
-    groupByKind(g.dongs,d=>dongKind(d.name),["동","읍","면"]).map(group=>({label:group.kind,options:group.items.map(d=>({value:dongSelectionValue(g.region,d.name),label:d.name+" ("+d.count.toLocaleString()+")"}))})),
+  if(!g||!g.dongs.length){idle(dongSel);dongNote.textContent="";return;}
+  dongSel.disabled=false;dongHeading.textContent="읍·면·동";
+  fillSelect(dongSel,[{value:g.region,label:"전체 ("+g.count.toLocaleString()+")"}],
+    groupByKind(g.dongs,d=>dongKind(d.name),["읍","면","동"]).map(group=>({label:group.kind,options:group.items.map(d=>({value:dongSelectionValue(g.region,d.name),label:d.name+" ("+d.count.toLocaleString()+")"}))})),
     sel.kind==="dong"?dongSelectionValue(g.region,sel.dong):g.region);
   const unknown=g.count-g.dongs.reduce((a,d)=>a+d.count,0);
-  dongNote.textContent=unknown>0?"동 미확인 "+unknown.toLocaleString()+"곳은 "+g.name+" 전체에서 볼 수 있습니다.":"";
+  dongNote.textContent=unknown>0?"읍·면·동 미확인 "+unknown.toLocaleString()+"곳은 '전체'에서 볼 수 있습니다.":"";
 }
 function fillSelect(selectEl,top,groups,value){
   selectEl.replaceChildren();
