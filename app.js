@@ -7,7 +7,7 @@ import { formatDataQualityDetails } from "./data-quality.mjs";
 import { formatDataFreshness } from "./data-freshness.mjs";
 import { buildSavedRegionComparison } from "./saved-region-comparison.mjs";
 import { renderGuide } from "./guide-render.mjs";
-import { buildRegionTree, matchesSelection, selectionLabel, sidoSelectionValue, dongSelectionValue, parseSelection, sigunguKind, dongKind, groupByKind } from "./region-picker.mjs";
+import { buildRegionTree, matchesSelection, selectionLabel, sidoSelectionValue, dongSelectionValue, parseSelection, sigunguKind, dongKind, groupByKind, regionLevel, shortSidoName } from "./region-picker.mjs";
 
 // Live backend is preferred when configured; otherwise clearly labeled fictional demo.
 const DEMO_REGIONS=[
@@ -38,6 +38,11 @@ const savedFacilityStatus=document.querySelector("#savedFacilityStatus"),savedFa
 // Saved regions/searches/facilities are on hold (needs login for cross-device use). Flip to re-enable.
 const SAVED_FEATURES_ENABLED=false;
 let focusedFacilityId=null;
+// Split data (data/index.json + data/sido/*.json): the page first loads the small index,
+// then each 시·도 file on demand. splitIndex is null when only data/facilities.json exists.
+let splitIndex=null;const sidoLoads=new Map();
+// 내 주변 mode: {lat,lon,radiusKm} while active. The position stays in this page only.
+let nearby=null;
 const statusFilter=document.querySelector("#statusFilter");
 let facilityMap=null,markerLayer=null;
 // "대기 없음" (owner decision 2026-12-08): a reported 0 or, for live data, a blank waitlist.
@@ -73,7 +78,7 @@ function populateRegions(){
     });
     regionSelect.append(optgroup);
   });
-  const sidos=[...new Set(facilities.map(f=>f.sido).filter(Boolean))];
+  const sidos=splitIndex?splitIndex.sidos.map(x=>x.sido):[...new Set(facilities.map(f=>f.sido).filter(Boolean))];
   sidos.forEach(sido=>{const o=document.createElement("option");o.value=sidoSelectionValue(sido);o.textContent=sido+" 전체";regionSelect.append(o);});
 }
 function selectedRegion(){return regionSelect.value;}
@@ -112,7 +117,12 @@ function renderRegions(){
 function renderFacilities(){
   const statusSel=statusFilter?statusFilter.value:"operating";
   const source=statusSel==="operating"?facilities:allFacilities.filter(f=>f.status===statusSel);
-  let rows=source.filter(f=>matchesSelection(selectedRegion(),f.region,f.sido,f.dong||null));
+  let rows=nearby?nearbyRows(source):source.filter(f=>matchesSelection(selectedRegion(),f.region,f.sido,f.dong||null));
+  if(!nearby&&splitIndex){
+    const sel=selectedRegion(),sido=sidoOfSelection(sel);
+    const msg=sel==="all"?"시·도를 고르거나 '내 주변 어린이집'을 누르면 어린이집 목록이 나타납니다.":!isSidoLoaded(sido)?"어린이집 목록을 불러오는 중입니다…":"";
+    if(msg){facilityList.replaceChildren();const m=document.createElement("div");m.className="empty";m.textContent=msg;facilityList.append(m);return;}
+  }
   const q=facilitySearch.value.trim().toLowerCase(),type=typeFilter.value,zero=zeroFilter.checked;
   if(focusedFacilityId)rows=rows.filter(f=>String(f.facilityId||"")===focusedFacilityId);
   if(q)rows=rows.filter(f=>String(f.name||"").toLowerCase().includes(q));
@@ -128,7 +138,7 @@ function renderFacilities(){
     if(f.facilityId)card.dataset.facilityId=String(f.facilityId);
     const details=document.createElement("div");details.className="facility-details";
     const heading=document.createElement("h3");heading.textContent=f.name||"이름 미확인 시설";
-    const lines=[String(f.region||"지역 미확인")+" · "+String(f.type||"유형 미확인"),String(f.address||"주소 미확인")];
+    const lines=[(nearby&&f._distanceKm!=null?"📍 "+formatKm(f._distanceKm)+" · ":"")+String(f.region||"지역 미확인")+" · "+String(f.type||"유형 미확인"),String(f.address||"주소 미확인")];
     const seats=[];if(f.capacity!=null)seats.push("정원 "+Number(f.capacity).toLocaleString()+"명");if(f.enrolled!=null)seats.push("현원 "+Number(f.enrolled).toLocaleString()+"명");
     if(seats.length)lines.push(seats.join(" · "));
     if(statusSel!=="operating"&&f.closedDate)lines.push("폐지일자: "+f.closedDate);
@@ -173,9 +183,36 @@ function renderFacilities(){
    dataQualityDetails.textContent="가상 데모에는 실제 기준일 품질 진단이 없습니다.";
    dataFreshnessDetails.textContent="가상 데모에는 실제 데이터 최신성 정보가 없습니다.";
  }
- renderSummary();renderRegions();renderFacilities();renderSavedRegionComparison();renderLiveLabels();renderMap();renderPicker();renderTitles();
+ syncUrl();renderSummary();renderRegions();renderFacilities();renderSavedRegionComparison();renderLiveLabels();renderMap();renderPicker();renderTitles();
 }
-async function tryLoadLive(){try{const res=await fetch("data/facilities.json",{cache:"no-store"});if(!res.ok)throw Error("Data HTTP "+res.status);const data=expandColumnar(await res.json());if(data.source!=="official_api"||!Array.isArray(data.facilities))throw Error("Unexpected data payload");if(!Number.isInteger(data.count)||data.count!==data.facilities.length)throw Error("Record count does not match facilities");const mapped=mapApiRows(data.facilities);if(!mapped.length)throw Error("No usable facility records");allFacilities=mapped;facilities=mapped.filter(isOperating);regions=buildRegions(facilities);liveMeta=data.meta&&typeof data.meta==="object"?data.meta:null;liveData=true;liveError="";}catch(e){liveData=false;liveError=e.message||String(e);liveMeta=null;facilities=DEMO_FACILITIES;allFacilities=DEMO_FACILITIES;regions=DEMO_REGIONS;}populateRegions();render();}
+async function tryLoadIndex(){
+  try{
+    const res=await fetch("data/index.json",{cache:"no-store"});if(!res.ok)return false;
+    const idx=await res.json();
+    if(idx.format!=="split_v1"||idx.source!=="official_api"||!Array.isArray(idx.sidos)||!Array.isArray(idx.regions))return false;
+    splitIndex=idx;regions=idx.regions;facilities=[];allFacilities=[];
+    liveMeta=idx.meta&&typeof idx.meta==="object"?idx.meta:null;liveData=true;liveError="";
+    return true;
+  }catch{return false;}
+}
+function ensureSido(sido){
+  if(!splitIndex||!sido)return Promise.resolve();
+  if(sidoLoads.has(sido))return sidoLoads.get(sido);
+  const entry=splitIndex.sidos.find(x=>x.sido===sido);if(!entry)return Promise.resolve();
+  const p=fetch("data/"+String(entry.file).replace(/^\/+/,""),{cache:"no-store"}).then(res=>{if(!res.ok)throw Error("HTTP "+res.status);return res.json();}).then(data=>{
+    const mapped=mapApiRows(expandColumnar(data).facilities);
+    allFacilities=allFacilities.concat(mapped);facilities=facilities.concat(mapped.filter(isOperating));
+  }).catch(()=>{sidoLoads.delete(sido);});
+  sidoLoads.set(sido,p);return p;
+}
+function sidoOfSelection(value){
+  const sel=parseSelection(value);
+  if(sel.kind==="sido")return sel.sido;
+  if(sel.kind==="region"||sel.kind==="dong")return regions.find(x=>x.name===sel.region)?.district||"";
+  return "";
+}
+function isSidoLoaded(sido){return !splitIndex||(sido&&sidoLoads.has(sido)&&facilities.some(f=>f.sido===sido));}
+async function tryLoadLive(){if(await tryLoadIndex()){populateRegions();render();await applyUrlState();return;}try{const res=await fetch("data/facilities.json",{cache:"no-store"});if(!res.ok)throw Error("Data HTTP "+res.status);const data=expandColumnar(await res.json());if(data.source!=="official_api"||!Array.isArray(data.facilities))throw Error("Unexpected data payload");if(!Number.isInteger(data.count)||data.count!==data.facilities.length)throw Error("Record count does not match facilities");const mapped=mapApiRows(data.facilities);if(!mapped.length)throw Error("No usable facility records");allFacilities=mapped;facilities=mapped.filter(isOperating);regions=buildRegions(facilities);liveMeta=data.meta&&typeof data.meta==="object"?data.meta:null;liveData=true;liveError="";}catch(e){liveData=false;liveError=e.message||String(e);liveMeta=null;facilities=DEMO_FACILITIES;allFacilities=DEMO_FACILITIES;regions=DEMO_REGIONS;}populateRegions();render();}
 function showSavedSearchStatus(message,isError=false){savedSearchStatus.textContent=message;savedSearchStatus.className="saved-search-status"+(isError?" error":"");}
 function savedSearchDescription(item){return [selectionLabel(item.region),item.query||"시설명 전체",item.type==="all"?"전체 유형":item.type,item.zeroWait?"대기 없음":"전체 대기"].join(" · ");}
 function createSavedSearchId(){try{if(typeof crypto!=="undefined"&&crypto.randomUUID)return crypto.randomUUID();}catch{}return Date.now()+"-"+Math.random().toString(36).slice(2,10);}
@@ -296,7 +333,7 @@ function renderMap(){
   const mapEl=document.querySelector("#facilityMap"),statusMap=document.querySelector("#mapStatus");
   if(!mapEl)return;
   if(!liveData){statusMap.textContent="실제 데이터가 연결되지 않아 지도를 표시하지 않습니다.";mapEl.hidden=true;return;}
-  const anyCoords=facilities.some(f=>Number.isFinite(f.latitude)&&Number.isFinite(f.longitude));
+  const anyCoords=splitIndex?true:facilities.some(f=>Number.isFinite(f.latitude)&&Number.isFinite(f.longitude));
   if(!anyCoords){statusMap.textContent="현재 연결된 데이터(전국 어린이집 정보조회)에는 좌표가 없어 지도를 표시하지 않습니다. 대기·좌표 데이터 승인 후 지도가 켜집니다. 아래 목록에서 시설을 확인하세요.";mapEl.hidden=true;return;}
   if(typeof window.L==="undefined"){statusMap.textContent="지도 라이브러리를 불러오지 못했습니다. 아래 목록에서 시설을 확인하세요.";mapEl.hidden=true;return;}
   mapEl.hidden=false;
@@ -306,7 +343,8 @@ function renderMap(){
     markerLayer=window.L.layerGroup().addTo(facilityMap);
   }
   markerLayer.clearLayers();
-  const rows=facilities.filter(f=>matchesSelection(selectedRegion(),f.region,f.sido,f.dong||null));
+  if(!nearby&&splitIndex&&selectedRegion()==="all"){markerLayer.clearLayers();statusMap.textContent="지역을 고르거나 '내 주변 어린이집'을 누르면 지도에 표시됩니다.";mapEl.hidden=true;return;}
+  const rows=nearby?nearbyRows(facilities):facilities.filter(f=>matchesSelection(selectedRegion(),f.region,f.sido,f.dong||null));
   const placed=rows.filter(f=>Number.isFinite(f.latitude)&&Number.isFinite(f.longitude));
   placed.forEach(f=>{
     const color=f.waiting==null?"#9a9a9a":f.waiting===0?"#2e9d5b":"#e0663a";
@@ -315,7 +353,9 @@ function renderMap(){
       +'<span>'+escapeHtml(f.address)+'</span>'+(f.dataDate?'<span>기준일 '+escapeHtml(f.dataDate)+'</span>':'')+'</div>';
     window.L.circleMarker([f.latitude,f.longitude],{radius:9,color:"#fff",weight:2,fillColor:color,fillOpacity:.9}).bindPopup(html).addTo(markerLayer);
   });
-  if(placed.length)facilityMap.fitBounds(window.L.latLngBounds(placed.map(f=>[f.latitude,f.longitude])),{padding:[30,30],maxZoom:15});
+  if(nearby){window.L.circleMarker([nearby.lat,nearby.lon],{radius:7,color:"#fff",weight:3,fillColor:"#2563eb",fillOpacity:1}).bindPopup("내 위치").addTo(markerLayer);window.L.circle([nearby.lat,nearby.lon],{radius:nearby.radiusKm*1000,color:"#2563eb",weight:1,fillOpacity:.04}).addTo(markerLayer);}
+  if(nearby)facilityMap.fitBounds(window.L.latLng(nearby.lat,nearby.lon).toBounds(nearby.radiusKm*2000),{padding:[20,20]});
+  else if(placed.length)facilityMap.fitBounds(window.L.latLngBounds(placed.map(f=>[f.latitude,f.longitude])),{padding:[30,30],maxZoom:15});
   const missing=rows.length-placed.length;
   statusMap.textContent="지도 표시 "+placed.length.toLocaleString()+"곳"+(missing?" · 좌표 없음 "+missing.toLocaleString()+"곳(목록에만 표시)":"")+" · 초록=대기 0명, 주황=대기 있음, 회색=대기 정보 없음";
   setTimeout(()=>facilityMap.invalidateSize(),0);
@@ -331,14 +371,22 @@ function selectedRegionRecords(){
   if(parseSelection(sel).kind==="dong")return buildRegions(facilities.filter(f=>matchesSelection(sel,f.region,f.sido,f.dong||null)));
   return regions.filter(r=>matchesSelection(sel,r.name,r.district));
 }
+function totalOperating(){return splitIndex?splitIndex.sidos.reduce((a,x)=>a+x.count,0):facilities.length;}
+function pickerTree(){
+  if(!splitIndex)return buildRegionTree(facilities);
+  const tree={city:[],province:[]};
+  splitIndex.sidos.forEach(x=>tree[regionLevel(x.sido)].push({sido:x.sido,label:shortSidoName(x.sido),count:x.count,
+    sigungus:x.sigungus.map(g=>({name:g.name,region:x.sido+" "+g.name,count:g.count,dongs:(g.dongs||[]).map(([name,count])=>({name,count}))}))}));
+  return tree;
+}
 function renderPicker(){
   const sidoSel=document.querySelector("#sidoSelect"),note=document.querySelector("#pickerMissingNote");
   const block=document.querySelector("#sigunguBlock"),sigSel=document.querySelector("#sigunguSelect"),sigHeading=document.querySelector("#sigunguHeading");
   const dongBlock=document.querySelector("#dongBlock"),dongSel=document.querySelector("#dongSelect"),dongHeading=document.querySelector("#dongHeading"),dongNote=document.querySelector("#dongNote");
   if(!sidoSel)return;
-  const tree=buildRegionTree(facilities),sel=parseSelection(selectedRegion());
+  const tree=pickerTree(),sel=parseSelection(selectedRegion());
   const activeRegion=sel.kind==="region"||sel.kind==="dong"?sel.region:"";
-  const activeSido=sel.kind==="sido"?sel.sido:activeRegion?(facilities.find(f=>f.region===activeRegion)?.sido||""):"";
+  const activeSido=sel.kind==="sido"?sel.sido:activeRegion?(regions.find(x=>x.name===activeRegion)?.district||facilities.find(f=>f.region===activeRegion)?.sido||""):"";
   // Steps 2-3 always show; until their parent is chosen they hold a disabled "전체".
   const idle=(selEl)=>{fillSelect(selEl,[{value:"",label:"전체"}],[],"");selEl.disabled=true;};
   const hideSteps=()=>{idle(sigSel);idle(dongSel);dongNote.textContent="";};
@@ -346,7 +394,7 @@ function renderPicker(){
   regionSelect.hidden=true;sidoSel.closest(".picker-step").hidden=false;block.hidden=false;dongBlock.hidden=false;
   // Step 1: one dropdown, grouped 특별시·광역시 / 도.
   const sidoOpt=e=>({value:sidoSelectionValue(e.sido),label:e.label+" ("+e.count.toLocaleString()+")"});
-  fillSelect(sidoSel,[{value:"all",label:"전체 ("+facilities.length.toLocaleString()+")"}],
+  fillSelect(sidoSel,[{value:"all",label:"전체 ("+totalOperating().toLocaleString()+")"}],
     [{label:"특별시·광역시",options:tree.city.map(sidoOpt)},{label:"도",options:tree.province.map(sidoOpt)}].filter(g=>g.options.length),
     activeSido?sidoSelectionValue(activeSido):"all");
   note.textContent=liveData?"현재 데이터가 수집된 지역만 표시합니다.":"";
@@ -374,14 +422,20 @@ function fillSelect(selectEl,top,groups,value){
 }
 
 function renderTitles(){
-  const label=selectionLabel(selectedRegion());
+  const label=nearby?"내 주변 "+nearby.radiusKm+"km":selectionLabel(selectedRegion());
   const set=(id,t)=>{const el=document.querySelector(id);if(el)el.textContent=t;};
   set("#homeRegionTitle",label);set("#waitlistTitle",label+" 어린이집 대기 현황");set("#compareTitle",label==="전체 지역"?"지역별 비교":label+" 지역별 비교");
 }
 function selectRegion(value){
+  nearby=null;
+  const sido=sidoOfSelection(value);
+  if(splitIndex&&sido&&!isSidoLoaded(sido)){setRegionValue(value);render();ensureSido(sido).then(()=>{setRegionValue(value);render();});return;}
+  setRegionValue(value);focusedFacilityId=null;render();
+}
+function setRegionValue(value){
   if(parseSelection(value).kind==="dong"&&![...regionSelect.options].some(o=>o.value===value)){const o=document.createElement("option");o.value=value;o.textContent=selectionLabel(value);o.dataset.dynamic="1";regionSelect.append(o);}
   const exists=[...regionSelect.options].some(o=>o.value===value);
-  regionSelect.value=exists?value:"all";focusedFacilityId=null;render();
+  regionSelect.value=exists?value:"all";focusedFacilityId=null;
 }
 document.querySelector(".picker")?.addEventListener("click",event=>{const b=event.target.closest("button[data-region]");if(b)selectRegion(b.dataset.region);});
 document.querySelector("#sidoSelect")?.addEventListener("change",event=>selectRegion(event.target.value));
@@ -395,3 +449,65 @@ statusFilter?.addEventListener("change",()=>{focusedFacilityId=null;renderFacili
 
 // ---- 입소 안내: content/admission-guide.json is managed separately from the code ----
 renderGuide({url:"content/admission-guide.json",box:document.querySelector("#admissionGuide"),title:document.querySelector("#admissionGuideTitle"),reviewed:document.querySelector("#admissionGuideReviewed"),fallback:"입소 안내를 불러오지 못했습니다. 임신육아종합포털 아이사랑(www.childcare.go.kr, 1566-3232)에서 확인하세요."});
+
+// ---- 내 주변 어린이집 (geolocation stays in the browser; nothing is stored or sent) ----
+function distanceKm(a,b,c,d){const R=6371,t=Math.PI/180,dl=(c-a)*t,dn=(d-b)*t;const h=Math.sin(dl/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function formatKm(k){return k<1?Math.round(k*1000)+"m":k.toFixed(1)+"km";}
+function nearbyRows(source){
+  if(!nearby)return [];
+  return source.filter(f=>Number.isFinite(f.latitude)&&Number.isFinite(f.longitude))
+    .map(f=>{f._distanceKm=distanceKm(nearby.lat,nearby.lon,f.latitude,f.longitude);return f;})
+    .filter(f=>f._distanceKm<=nearby.radiusKm).sort((a,b)=>a._distanceKm-b._distanceKm);
+}
+function sidosNear(lat,lon){
+  if(!splitIndex)return [];
+  const pad=0.06;
+  return splitIndex.sidos.filter(x=>x.bbox&&lat>=x.bbox[0]-pad&&lat<=x.bbox[2]+pad&&lon>=x.bbox[1]-pad&&lon<=x.bbox[3]+pad).map(x=>x.sido);
+}
+const nearbyStatus=document.querySelector("#nearbyStatus"),nearbyRadius=document.querySelector("#nearbyRadius");
+function showNearbyStatus(t){if(nearbyStatus)nearbyStatus.textContent=t;}
+async function startNearby(){
+  if(!navigator.geolocation){showNearbyStatus("이 브라우저에서는 위치를 사용할 수 없습니다.");return;}
+  showNearbyStatus("현재 위치를 확인하는 중…");
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const lat=pos.coords.latitude,lon=pos.coords.longitude,radiusKm=Number(nearbyRadius?.value||2);
+    const sidos=sidosNear(lat,lon);
+    if(splitIndex&&!sidos.length){showNearbyStatus("현재 위치 주변에는 수집된 어린이집 데이터가 없습니다.");return;}
+    showNearbyStatus("주변 어린이집을 불러오는 중…");
+    await Promise.all(sidos.map(ensureSido));
+    nearby={lat,lon,radiusKm};render();
+    const n=nearbyRows(facilities).length;
+    showNearbyStatus("내 위치 "+radiusKm+"km 이내 어린이집 "+n.toLocaleString()+"곳 (가까운 순)");
+    document.querySelector("#facilities")?.scrollIntoView({behavior:"smooth",block:"start"});
+  },err=>{showNearbyStatus(err&&err.code===1?"위치 권한이 거부되었습니다. 브라우저 설정에서 위치 사용을 허용해 주세요.":"위치를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.");},{enableHighAccuracy:false,timeout:15000,maximumAge:300000});
+}
+document.querySelector("#nearbyButton")?.addEventListener("click",startNearby);
+nearbyRadius?.addEventListener("change",()=>{if(nearby){nearby.radiusKm=Number(nearbyRadius.value);render();showNearbyStatus("내 위치 "+nearby.radiusKm+"km 이내 어린이집 "+nearbyRows(facilities).length.toLocaleString()+"곳 (가까운 순)");}});
+document.querySelector("#nearbyClear")?.addEventListener("click",()=>{nearby=null;showNearbyStatus("");render();});
+
+// ---- Share link: the selection lives in the URL (?r=…), no login or server needed ----
+function urlForSelection(){
+  const u=new URL(location.href);u.hash="";
+  const sel=selectedRegion();
+  if(sel&&sel!=="all")u.searchParams.set("r",sel);else u.searchParams.delete("r");
+  return u.toString();
+}
+let urlApplied=false;
+const INITIAL_SELECTION=(()=>{try{return new URL(location.href).searchParams.get("r")||"";}catch{return "";}})();
+function syncUrl(){try{if(!splitIndex||!urlApplied)return;const next=urlForSelection();if(next!==location.href)history.replaceState(null,"",next);}catch{}}
+async function applyUrlState(){
+  const value=INITIAL_SELECTION;
+  const sido=value?sidoOfSelection(value):"";
+  if(!sido){urlApplied=true;syncUrl();return;}
+  await ensureSido(sido);
+  setRegionValue(value);render();
+  urlApplied=true;render();
+}
+document.querySelector("#shareButton")?.addEventListener("click",async()=>{
+  const url=urlForSelection(),title="어린이집 지도 · "+selectionLabel(selectedRegion());
+  const status=document.querySelector("#shareStatus");
+  try{
+    if(navigator.share){await navigator.share({title,text:title+" 대기 현황",url});return;}
+    await navigator.clipboard.writeText(url);if(status)status.textContent="링크를 복사했습니다.";
+  }catch(e){if(e&&e.name==="AbortError")return;if(status)status.textContent="링크: "+url;}
+});
