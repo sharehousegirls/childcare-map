@@ -98,7 +98,7 @@ function renderSummary(){
   const demoWait=rs.reduce((s,r)=>s+(r.waiting||0),0);
   const stats=document.querySelector("#summaryStats");
   stats.innerHTML=liveData
-    ? '<div class="stat"><span>시설 수</span><strong>'+fac.toLocaleString()+'개</strong></div><div class="stat"><span>확인된 대기 합계</span><strong>'+(wait===null?"—":wait.toLocaleString())+'명</strong><small>대기 확인 시설 '+known.toLocaleString()+' / '+fac.toLocaleString()+'개 · 대기 없음 '+Math.max(0,missing-workplace).toLocaleString()+'곳'+(workplace?' · 직장·협동(대기 비공개) '+workplace.toLocaleString()+'곳':'')+'</small></div>'
+    ? '<div class="stat"><span>시설 수</span><strong>'+fac.toLocaleString()+'개</strong></div><div class="stat"><span>확인된 대기 합계</span><strong>'+(wait===null?"—":wait.toLocaleString())+'명</strong><small>대기 확인 시설 '+(known+Math.max(0,missing-workplace)).toLocaleString()+' / '+fac.toLocaleString()+'개'+(workplace?' · 직장·협동(대기 비공개) '+workplace.toLocaleString()+'곳':'')+'</small></div>'
     : '<div class="stat"><span>시설 수 (예시)</span><strong>'+fac.toLocaleString()+'개</strong></div><div class="stat"><span>대기 인원 (예시)</span><strong>'+demoWait.toLocaleString()+'명</strong></div>';
 }
 function renderRegions(){
@@ -182,11 +182,11 @@ function renderFacilities(){
  const sourceDate=liveMeta?.source_data_date||(dates.length===1?dates[0]:null);
  const dateLabel=sourceDate?"기준일 "+sourceDate:dates.length>1?"시설별 기준일 혼재":"기준일 미확인";
  const collectedAt=liveMeta?.collected_at?new Date(liveMeta.collected_at):null;
- const collectionLabel=collectedAt&&!Number.isNaN(collectedAt.getTime())?" · 수집(현지) "+collectedAt.toLocaleString("ko-KR"):"";
- statusEl.textContent=liveData?"실제 API 데이터 연결 · "+dateLabel+collectionLabel:"가상 데모 데이터 · 실제 현황 아님";
+ const collectionLabel=collectedAt&&!Number.isNaN(collectedAt.getTime())?collectedAt.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})+" 수집":"수집 시각 확인 불가";
+ statusEl.textContent=liveData?collectionLabel:"가상 데모 데이터 · 실제 현황 아님";
  statusEl.className="data-status "+(liveData?"live":"demo");
  if(liveData){
-   statusEl.title=liveMeta?.collected_at?"API 수집 시각(UTC): "+liveMeta.collected_at:"";
+   statusEl.title="";
    dataQualityDetails.textContent=formatDataQualityDetails(liveMeta,facilities.length);
    dataFreshnessDetails.textContent=formatDataFreshness(liveMeta);
  }else{
