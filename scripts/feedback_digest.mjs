@@ -22,7 +22,12 @@ export function rowsFromWrangler(json) {
 function kst(iso) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
+  // Format by hand: CI runners may lack Korean locale data.
+  const k = new Date(d.getTime() + 9 * 3600 * 1000);
+  const h = k.getUTCHours();
+  const ampm = h < 12 ? "오전" : "오후";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 ${ampm} ${h12}:${String(k.getUTCMinutes()).padStart(2, "0")}`;
 }
 
 export function buildDigest(rows) {
