@@ -1,10 +1,29 @@
 // Cloudflare Workers deployment for the public site.
 // Only dist/ (built by scripts/build_site.sh) is published, so backend code, scripts and docs are not served.
+// src/worker.js runs only for /api/* (기능 요청); every other request is a free static-asset request.
 {
   "name": "childcare-map",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
+  // Build dist/ inside wrangler too, so branch previews (which have no dashboard build command) work.
+  "build": { "command": "bash scripts/build_site.sh" },
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "404-page"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+  // Branch previews (pull requests) reuse the same database: only test requests are sent from previews.
+  "previews": {
+    "d1_databases": [
+      { "binding": "DB", "database_id": "61902186-fae2-4dc8-b160-9d0cc1a79779" }
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "childcare-feedback",
+      "database_id": "61902186-fae2-4dc8-b160-9d0cc1a79779"
+    }
+  ]
 }
