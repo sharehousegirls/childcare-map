@@ -46,7 +46,8 @@ jobs:
         run: |
           if [ ! -s ids.txt ]; then echo "No new requests today."; exit 0; fi
           COUNT=$(wc -l < ids.txt | tr -d ' ')
-          DAY=$(TZ=Asia/Seoul date -d 'yesterday' '+%Y-%m-%d')
+          # The midnight run covers the day that just ended; a manual run during the day uses today.
+          if [ "$(TZ=Asia/Seoul date +%H)" -lt 6 ]; then DAY=$(TZ=Asia/Seoul date -d 'yesterday' '+%Y-%m-%d'); else DAY=$(TZ=Asia/Seoul date '+%Y-%m-%d'); fi
           LABEL="feature-request"
           gh label create "$LABEL" --color 1D76DB --description "기능 요청 하루 모음" 2>/dev/null || true
           gh issue create --title "기능 요청 ${COUNT}건 (${DAY})" --label "$LABEL" --assignee "$OWNER" --body-file digest.md \
