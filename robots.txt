@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://childcare-map.sharehousesister.workers.dev/sitemap.xml
+Sitemap: https://childcare-map.korea-data.workers.dev/sitemap.xml

@@ -12,7 +12,7 @@
 
 - Repository visibility is public and Pages source is saved from `main` / `/(root)` (user-confirmed settings screen).
 - **PASS — Pages workflow run #1:** build, deploy, and report-build-status jobs all completed successfully. This was GitHub's automatic publishing after the user saved the Pages setting; project automation did not initiate a deployment.
-- Site URL: https://childcare-map.sharehousesister.workers.dev/ (Cloudflare Workers, from `dist/`)
+- Site URL: https://childcare-map.korea-data.workers.dev/ (Cloudflare Workers, from `dist/`)
 - Old URL (GitHub Pages): https://sharehousegirls.github.io/childcare-map/
 - **NOT VERIFIED:** the external web viewer returned an internal error when opening the URL; a direct browser/device check of the published page is still required.
 
