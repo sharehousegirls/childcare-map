@@ -8,8 +8,11 @@ on:
         type: boolean
         default: false
   schedule:
-    # Daily at 04:23 KST (19:23 UTC).
+    # Daily at 04:23 KST (19:23 UTC), plus a 08:13 KST backup that only collects if
+    # today's run did not happen (GitHub can skip scheduled runs; the first one on
+    # 2026-12-09 never started). The backup costs no API calls when data is fresh.
     - cron: "23 19 * * *"
+    - cron: "13 23 * * *"
 
 permissions:
   contents: write
@@ -25,12 +28,31 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+      - name: Skip the backup run if today's data is already collected
+        id: fresh
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, datetime as dt, os
+          kst = dt.timezone(dt.timedelta(hours=9))
+          today = dt.datetime.now(kst).date()
+          try:
+              meta = json.load(open("data/index.json", encoding="utf-8"))["meta"]
+              last = dt.datetime.fromisoformat(meta["collected_at"]).astimezone(kst).date()
+          except Exception:
+              last = None
+          backup = os.environ.get("CRON") == "13 23 * * *"
+          print("skip=" + ("true" if backup and last == today else "false"))
+          PY
+        env:
+          CRON: ${{ github.event.schedule }}
       - uses: actions/setup-python@v7
+        if: steps.fresh.outputs.skip != 'true'
         with:
           python-version: "3.11"
       # cpmsapi030 (어린이집별 기본정보 조회, operating account since 2026-12-08):
       # waitlist by age, coordinates, enrolment, status and source date.
       - name: Collect facilities nationwide (backend/app/arcodes.json)
+        if: steps.fresh.outputs.skip != 'true'
         env:
           KOREACHILDCARE_INFO_API: ${{ secrets.KOREACHILDCARE_INFO_API }}
           CHILDCARE_API: ${{ secrets.CHILDCARE_API }}
@@ -40,13 +62,16 @@ jobs:
           if [ "${{ inputs.probe_legacy }}" = "true" ]; then EXTRA="--probe-legacy"; fi
           python backend/app/collector.py --service cpmsapi030 --out data/facilities.json --workers 4 --time-budget-min 50 $EXTRA
       - name: Assign 행정동 from coordinates (admdongkor boundaries)
+        if: steps.fresh.outputs.skip != 'true'
         run: |
           git clone --depth 1 --filter=blob:none --sparse https://github.com/vuski/admdongkor /tmp/adm
           git -C /tmp/adm sparse-checkout set ver20261001
           python scripts/assign_dong.py data/facilities.json /tmp/adm/ver20261001/HangJeongDong_ver20261001.geojson
       - name: Split into index + per-sido files (fast first load)
+        if: steps.fresh.outputs.skip != 'true'
         run: python scripts/split_by_sido.py data/facilities.json data
       - name: Commit snapshot if changed
+        if: steps.fresh.outputs.skip != 'true'
         run: |
           git add data/facilities.json data/index.json data/sido backend/app/arcodes.json
           if git diff --cached --quiet; then
