@@ -1,0 +1,10 @@
+// Cloudflare Workers deployment for the public site.
+// Only dist/ (built by scripts/build_site.sh) is published, so backend code, scripts and docs are not served.
+{
+  "name": "childcare-map",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
+}
