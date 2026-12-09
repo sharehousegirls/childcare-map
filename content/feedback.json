@@ -1,4 +1,4 @@
 {
-  "enabled": false,
+  "enabled": true,
   "note": "true once the D1 database is bound in wrangler.jsonc; false hides the 기능 요청 button."
 }
