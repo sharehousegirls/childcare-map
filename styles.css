@@ -114,6 +114,7 @@ footer{flex-wrap:wrap;gap:6px}
 .status-pill.status-pause{background:#fff1e6;color:#c2410c}
 .status-pill.status-other{background:#f1f5f9;color:#475569}
 .status-pill.status-workplace{background:#eef2ff;color:#4338ca}
+.status-pill.status-open{background:#e7f6ec;color:#15803d}
 .about .workplace-note{border-left:3px solid #6366f1;padding-left:10px}
 
 /* Single page + stepped picker (2026-12-09) */
