@@ -48,7 +48,10 @@ let facilityMap=null,markerLayer=null;
 // "대기 없음" (owner decision 2026-12-08): a reported 0 or, for live data, a blank waitlist.
 // The live API never reports a total of 0, so blank and 0 are shown the same way.
 // Stored values stay null; operating status (휴지/재개) is shown separately.
-function isNoWait(f){return f.waiting===0||(liveData&&f.waiting==null);}
+// 직장·협동 어린이집 take employees' / members' children and publish no waitlist,
+// so a blank there means "not public", not "nobody waiting".
+function isWorkplace(f){return liveData&&f.waiting==null&&(f.type==="직장"||f.type==="협동");}
+function isNoWait(f){return f.waiting===0||(liveData&&f.waiting==null&&!isWorkplace(f));}
 // Default views show operating facilities only (정상·재개; blank status counts as operating).
 // 휴지/재개/폐지 are reachable through the status filter on the 대기 현황 tab.
 function isOperating(f){return !f.status||f.status==="정상"||f.status==="재개";}
@@ -87,11 +90,13 @@ function renderSummary(){
   const fac=rs.reduce((s,r)=>s+r.facilities,0);
   const known=rs.reduce((s,r)=>s+(r.waitingFacilities||0),0);
   const missing=fac-known;
+  const recsHaveWorkplace=rs.length&&rs.every(x=>typeof x.workplaceNoWait==="number");
+  const workplace=recsHaveWorkplace?rs.reduce((a,x)=>a+x.workplaceNoWait,0):facilities.filter(f=>matchesSelection(selectedRegion(),f.region,f.sido,f.dong||null)&&isWorkplace(f)).length;
   const wait=known?rs.reduce((s,r)=>s+(r.waiting??0),0):null;
   const demoWait=rs.reduce((s,r)=>s+(r.waiting||0),0);
   const stats=document.querySelector("#summaryStats");
   stats.innerHTML=liveData
-    ? '<div class="stat"><span>시설 수</span><strong>'+fac.toLocaleString()+'개</strong></div><div class="stat"><span>확인된 대기 합계</span><strong>'+(wait===null?"—":wait.toLocaleString())+'명</strong><small>대기 확인 시설 '+known.toLocaleString()+' / '+fac.toLocaleString()+'개 · 미확인 '+missing.toLocaleString()+'개</small></div>'
+    ? '<div class="stat"><span>시설 수</span><strong>'+fac.toLocaleString()+'개</strong></div><div class="stat"><span>확인된 대기 합계</span><strong>'+(wait===null?"—":wait.toLocaleString())+'명</strong><small>대기 확인 시설 '+known.toLocaleString()+' / '+fac.toLocaleString()+'개 · 대기 없음 '+Math.max(0,missing-workplace).toLocaleString()+'곳'+(workplace?' · 직장·협동(대기 비공개) '+workplace.toLocaleString()+'곳':'')+'</small></div>'
     : '<div class="stat"><span>시설 수 (예시)</span><strong>'+fac.toLocaleString()+'개</strong></div><div class="stat"><span>대기 인원 (예시)</span><strong>'+demoWait.toLocaleString()+'명</strong></div>';
 }
 function renderRegions(){
@@ -153,7 +158,8 @@ function renderFacilities(){
       ageBox.append(grid);details.append(ageBox);
     }
     const badge=document.createElement("span");badge.className="facility-badge"+(isNoWait(f)?" zero":f.waiting==null?" unknown":"");
-    badge.textContent=f.waiting==null?(liveData?"대기 없음":"대기 확인 불가"):(liveData?"대기 "+Number(f.waiting).toLocaleString()+"명":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
+    if(isWorkplace(f))badge.title="재직자·조합원 자녀 대상이라 공개된 대기 정보가 없습니다.";
+    badge.textContent=f.waiting==null?(isWorkplace(f)?f.type+" 어린이집 · 대기 비공개":liveData?"대기 없음":"대기 확인 불가"):(liveData?"대기 "+Number(f.waiting).toLocaleString()+"명":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
     const save=document.createElement("button");save.type="button";save.className="saved-facility-save";if(!SAVED_FEATURES_ENABLED)save.hidden=true;
     const facilityId=typeof f.facilityId==="string"?f.facilityId.trim():"";
     const isSaved=facilityId&&saved.some(item=>item.facilityId===facilityId);
