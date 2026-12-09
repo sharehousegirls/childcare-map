@@ -5,6 +5,8 @@
   "name": "childcare-map",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
+  // Build dist/ inside wrangler too, so branch previews (which have no dashboard build command) work.
+  "build": { "command": "bash scripts/build_site.sh" },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
