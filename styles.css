@@ -170,7 +170,7 @@ a.secondary-button{display:inline-block;text-decoration:none}
 .type-chip.type-corp{background:#ffedd5;color:#9a3412}
 .type-chip.type-other{background:#f1f5f9;color:#475569}
 
-.feedback-tab{position:fixed;right:0;top:50%;transform:translateY(-50%);writing-mode:vertical-rl;z-index:1000;border:0;border-radius:10px 0 0 10px;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:.9rem;padding:14px 9px;cursor:pointer;box-shadow:0 4px 14px rgba(15,23,42,.18)}
+.feedback-tab{white-space:nowrap;line-height:1.2;position:fixed;right:0;top:50%;transform:translateY(-50%);writing-mode:vertical-rl;z-index:1000;border:0;border-radius:10px 0 0 10px;background:var(--accent);color:#fff;font:inherit;font-weight:700;font-size:.9rem;padding:14px 9px;cursor:pointer;box-shadow:0 4px 14px rgba(15,23,42,.18)}
 .feedback-tab:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
 @media(max-width:520px){.feedback-tab{writing-mode:horizontal-tb;top:auto;bottom:16px;right:16px;transform:none;border-radius:999px;padding:12px 16px}}
 .feedback-dialog{border:0;border-radius:16px;padding:0;width:min(520px,calc(100vw - 32px));box-shadow:0 20px 50px rgba(15,23,42,.25)}
