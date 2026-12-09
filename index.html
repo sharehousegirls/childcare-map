@@ -18,7 +18,7 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="canonical" href="https://sharehousegirls.github.io/childcare-map/">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="styles.css?v=20261209-9">
+  <link rel="stylesheet" href="styles.css?v=20261209-10">
 </head>
 <body>
   <header class="topbar">
@@ -84,6 +84,7 @@
       <p>한국사회보장정보원 어린이집 정보공개포털의 공공데이터를 매일 수집해 보여줍니다. 데이터가 없는 값은 0으로 채우지 않고 따로 표시합니다. 기본 화면은 운영 중(정상·재개)인 시설만 보여주며, 휴업·재개·폐지 시설은 어린이집 목록의 운영 상태 필터로 따로 볼 수 있습니다.</p>
       <p><strong>이용 시 유의사항</strong> · 이 사이트의 정보는 제공기관이 공개한 데이터를 그대로 옮긴 것으로, 갱신 시점과 입력 오류에 따라 실제 현황과 다를 수 있습니다. 입소 신청이나 결정 전에는 해당 어린이집 또는 임신육아종합포털 아이사랑에서 반드시 확인하세요. 이 사이트는 정부·공공기관이 운영하는 서비스가 아닙니다.</p>
       <p><strong>개인정보</strong> · 회원가입·로그인이 없고 개인정보를 수집하지 않습니다. '내 주변 어린이집'의 위치는 이 기기 안에서 거리 계산에만 쓰이며 저장하거나 전송하지 않습니다.</p>
+      <p class="workplace-note" id="workplace-note"><strong>직장·재직자 어린이집 안내</strong> · '직장·재직자 어린이집'은 회사·기관이 소속 근로자를 위해 설치한 직장 어린이집입니다. 재직자 자녀를 우선 받지만, 재직자가 아니어도 접수할 수 있는 곳이 있습니다. 공공데이터에는 직장 어린이집의 대기 인원이 대부분 공개되지 않아 '대기 비공개'로 표시하니, 입소 가능 여부와 대기 상황은 해당 어린이집에 직접 문의하세요.</p>
     </div>
     <!-- Saved region/search/facility features are on hold (2026-12-09): kept hidden so the logic stays intact. -->
     <div hidden aria-hidden="true">
@@ -127,6 +128,6 @@
   </main>
   <footer><span>어린이집 지도 · 베타 · <a href="etc.html">기타 안내(정보공시·위반사실)</a></span><span>데이터 출처: 한국사회보장정보원 어린이집 정보공개포털 · 행정동 경계 admdongkor(CC BY 4.0, 통계청 SGIS) · 지도 © OpenStreetMap contributors</span></footer>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script type="module" src="app.js?v=20261209-9"></script>
+  <script type="module" src="app.js?v=20261209-10"></script>
 </body>
 </html>
