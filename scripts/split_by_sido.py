@@ -13,6 +13,7 @@ import json
 import sys
 from pathlib import Path
 
+WORKPLACE_TYPES = ("직장", "협동")
 AGE_FIELDS = ["wait_0", "wait_1", "wait_2", "wait_3", "wait_4", "wait_5", "wait_6_plus"]
 
 
@@ -46,6 +47,8 @@ def region_record(name: str, sido: str, rows: list[dict]) -> dict:
         "coverage": (known / n) if n else 0,
         "zeroWaitRate": (sum(1 for w in waits if w == 0) / known) if known else None,
         "waitTotalComplete": n == known,
+        # 직장·협동 어린이집 serve employees' / members' children and publish no waitlist.
+        "workplaceNoWait": sum(1 for r in rows if waiting_of(r) is None and r.get("type") in WORKPLACE_TYPES),
     }
 
 

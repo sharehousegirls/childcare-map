@@ -48,7 +48,10 @@ let facilityMap=null,markerLayer=null;
 // "대기 없음" (owner decision 2026-12-08): a reported 0 or, for live data, a blank waitlist.
 // The live API never reports a total of 0, so blank and 0 are shown the same way.
 // Stored values stay null; operating status (휴지/재개) is shown separately.
-function isNoWait(f){return f.waiting===0||(liveData&&f.waiting==null);}
+// 직장·협동 어린이집 take employees' / members' children and publish no waitlist,
+// so a blank there means "not public", not "nobody waiting".
+function isWorkplace(f){return liveData&&f.waiting==null&&(f.type==="직장"||f.type==="협동");}
+function isNoWait(f){return f.waiting===0||(liveData&&f.waiting==null&&!isWorkplace(f));}
 // Default views show operating facilities only (정상·재개; blank status counts as operating).
 // 휴지/재개/폐지 are reachable through the status filter on the 대기 현황 tab.
 function isOperating(f){return !f.status||f.status==="정상"||f.status==="재개";}
@@ -87,11 +90,13 @@ function renderSummary(){
   const fac=rs.reduce((s,r)=>s+r.facilities,0);
   const known=rs.reduce((s,r)=>s+(r.waitingFacilities||0),0);
   const missing=fac-known;
+  const recsHaveWorkplace=rs.length&&rs.every(x=>typeof x.workplaceNoWait==="number");
+  const workplace=recsHaveWorkplace?rs.reduce((a,x)=>a+x.workplaceNoWait,0):facilities.filter(f=>matchesSelection(selectedRegion(),f.region,f.sido,f.dong||null)&&isWorkplace(f)).length;
   const wait=known?rs.reduce((s,r)=>s+(r.waiting??0),0):null;
   const demoWait=rs.reduce((s,r)=>s+(r.waiting||0),0);
   const stats=document.querySelector("#summaryStats");
   stats.innerHTML=liveData
-    ? '<div class="stat"><span>시설 수</span><strong>'+fac.toLocaleString()+'개</strong></div><div class="stat"><span>확인된 대기 합계</span><strong>'+(wait===null?"—":wait.toLocaleString())+'명</strong><small>대기 확인 시설 '+known.toLocaleString()+' / '+fac.toLocaleString()+'개 · 미확인 '+missing.toLocaleString()+'개</small></div>'
+    ? '<div class="stat"><span>시설 수</span><strong>'+fac.toLocaleString()+'개</strong></div><div class="stat"><span>확인된 대기 합계</span><strong>'+(wait===null?"—":wait.toLocaleString())+'명</strong><small>대기 확인 시설 '+known.toLocaleString()+' / '+fac.toLocaleString()+'개 · 대기 없음 '+Math.max(0,missing-workplace).toLocaleString()+'곳'+(workplace?' · 직장·협동(대기 비공개) '+workplace.toLocaleString()+'곳':'')+'</small></div>'
     : '<div class="stat"><span>시설 수 (예시)</span><strong>'+fac.toLocaleString()+'개</strong></div><div class="stat"><span>대기 인원 (예시)</span><strong>'+demoWait.toLocaleString()+'명</strong></div>';
 }
 function renderRegions(){
@@ -110,7 +115,7 @@ function renderRegions(){
       +'<div class="metric"><small>'+(liveData?'대기 확인 시설당 평균':'시설당 평균 (예시)')+'</small><strong>'+avg+'건</strong></div>'
       +'<div class="metric"><small>'+(liveData?'대기 0건 시설':'대기 0명 시설 (예시)')+'</small><strong>'+(r.zero||0)+'개</strong></div>'
       +'<div class="metric"><small>'+(liveData?'0건 비율 (확인 시설 기준)':'0명 비율 (예시)')+'</small><strong>'+zeroRate+'</strong></div>'
-      +'<div class="metric"><small>'+(liveData?'대기 정보 미확인 시설':'대기 정보 미확인 (예시)')+'</small><strong>'+missing+'개</strong></div>'
+      +'<div class="metric"><small>'+(liveData?'대기 없음·비공개 시설':'대기 정보 없음 (예시)')+'</small><strong>'+missing+'개</strong></div>'
       +'</div><div class="bar"><i style="width:'+Math.min(100,(r.avg||0)/max*100)+'%"></i></div></article>';
   }).join("");
 }
@@ -153,7 +158,8 @@ function renderFacilities(){
       ageBox.append(grid);details.append(ageBox);
     }
     const badge=document.createElement("span");badge.className="facility-badge"+(isNoWait(f)?" zero":f.waiting==null?" unknown":"");
-    badge.textContent=f.waiting==null?(liveData?"대기 없음":"대기 확인 불가"):(liveData?"대기 "+Number(f.waiting).toLocaleString()+"명":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
+    if(isWorkplace(f))badge.title="공공데이터에 대기 인원이 공개되지 않은 어린이집입니다. 입소 가능 여부는 어린이집에 문의하세요.";
+    badge.textContent=f.waiting==null?(isWorkplace(f)?(isEmployerType(f)?"대기 비공개":f.type+" 어린이집 · 대기 비공개"):liveData?"대기 없음":"대기 확인 불가"):(liveData?"대기 "+Number(f.waiting).toLocaleString()+"명":"대기 "+Number(f.waiting).toLocaleString()+"명 (예시)");
     const save=document.createElement("button");save.type="button";save.className="saved-facility-save";if(!SAVED_FEATURES_ENABLED)save.hidden=true;
     const facilityId=typeof f.facilityId==="string"?f.facilityId.trim():"";
     const isSaved=facilityId&&saved.some(item=>item.facilityId===facilityId);
@@ -162,6 +168,7 @@ function renderFacilities(){
     if(facilityId)save.dataset.saveFacility=facilityId;else save.title="시설 고유 ID가 없어 저장할 수 없습니다.";
     const head=document.createElement("div");head.className="facility-head";
     const actions=document.createElement("div");actions.className="facility-actions";actions.append(badge,save);
+    if(isEmployerType(f)){const wp=document.createElement("span");wp.className="status-pill status-workplace";wp.textContent="직장·재직자 어린이집";wp.title="회사·기관이 소속 근로자를 위해 설치한 어린이집입니다. 재직자가 아니어도 접수할 수 있는 곳이 있으니 어린이집에 문의하세요.";heading.append(" ",wp);}
     if(statusSel!=="operating"&&f.status&&f.status!=="정상"){const st=document.createElement("span");st.className="status-pill status-"+(f.status==="휴지"?"pause":"other");st.textContent=f.status==="휴지"?"휴업 중":f.status==="재개"?"운영 재개":f.status==="폐지"?"폐지":f.status;heading.append(" ",st);}
     head.append(heading,actions);card.append(head,details);facilityList.append(card);
   });
@@ -261,7 +268,7 @@ function renderSavedRegionComparison(){
     let coverageValue="확인 불가",coverageDetail="시설별 대기 원자료가 없습니다.";
     if(liveData&&row.coverage!==null){
       coverageValue=row.knownFacilities.toLocaleString()+"/"+row.facilities.toLocaleString()+"개 · "+(row.coverage*100).toFixed(1)+"%";
-      coverageDetail="대기 정보 미확인 "+row.missingWaitlistFacilities.toLocaleString()+"개";
+      coverageDetail="대기 없음·비공개 "+row.missingWaitlistFacilities.toLocaleString()+"개";
     }else if(liveData){
       coverageDetail="시설 수 또는 대기 확인 수를 검증할 수 없습니다.";
     }
@@ -328,7 +335,8 @@ function renderLiveLabels(){
   if(eyebrow)eyebrow.textContent=liveData?"CHILDCARE DATA · LIVE (BETA)":"CHILDCARE DATA · DEMO";
   if(notice){const text=liveData&&liveMeta?.account_note?String(liveMeta.account_note):"";notice.textContent=text;notice.hidden=!text;}
 }
-function waitLabel(f){return f.waiting==null?"대기 정보 없음":"대기 "+Number(f.waiting).toLocaleString()+"명";}
+function waitLabel(f){return f.waiting==null?(isWorkplace(f)?"대기 비공개":"대기 없음"):"대기 "+Number(f.waiting).toLocaleString()+"명";}
+function isEmployerType(f){return f.type==="직장";}
 function renderMap(){
   const mapEl=document.querySelector("#facilityMap"),statusMap=document.querySelector("#mapStatus");
   if(!mapEl)return;
@@ -347,8 +355,8 @@ function renderMap(){
   const rows=nearby?nearbyRows(facilities):facilities.filter(f=>matchesSelection(selectedRegion(),f.region,f.sido,f.dong||null));
   const placed=rows.filter(f=>Number.isFinite(f.latitude)&&Number.isFinite(f.longitude));
   placed.forEach(f=>{
-    const color=f.waiting==null?"#9a9a9a":f.waiting===0?"#2e9d5b":"#e0663a";
-    const html='<div class="map-popup"><strong>'+escapeHtml(f.name)+'</strong><span>'+escapeHtml(f.type)+' · '+escapeHtml(f.region)+'</span><span>'+escapeHtml(waitLabel(f))+'</span>'
+    const color=isNoWait(f)?"#2e9d5b":f.waiting==null?"#9a9a9a":"#e0663a";
+    const html='<div class="map-popup"><strong>'+escapeHtml(f.name)+'</strong><span>'+(isEmployerType(f)?"직장·재직자 어린이집":escapeHtml(f.type))+' · '+escapeHtml(f.region)+'</span><span>'+escapeHtml(waitLabel(f))+'</span>'
       +(f.capacity!=null?'<span>정원 '+Number(f.capacity).toLocaleString()+'명'+(f.enrolled!=null?' · 현원 '+Number(f.enrolled).toLocaleString()+'명':'')+'</span>':'')
       +'<span>'+escapeHtml(f.address)+'</span>'+(f.dataDate?'<span>기준일 '+escapeHtml(f.dataDate)+'</span>':'')+'</div>';
     window.L.circleMarker([f.latitude,f.longitude],{radius:9,color:"#fff",weight:2,fillColor:color,fillOpacity:.9}).bindPopup(html).addTo(markerLayer);
@@ -357,7 +365,7 @@ function renderMap(){
   if(nearby)facilityMap.fitBounds(window.L.latLng(nearby.lat,nearby.lon).toBounds(nearby.radiusKm*2000),{padding:[20,20]});
   else if(placed.length)facilityMap.fitBounds(window.L.latLngBounds(placed.map(f=>[f.latitude,f.longitude])),{padding:[30,30],maxZoom:15});
   const missing=rows.length-placed.length;
-  statusMap.textContent="지도 표시 "+placed.length.toLocaleString()+"곳"+(missing?" · 좌표 없음 "+missing.toLocaleString()+"곳(목록에만 표시)":"")+" · 초록=대기 0명, 주황=대기 있음, 회색=대기 정보 없음";
+  statusMap.textContent="지도 표시 "+placed.length.toLocaleString()+"곳"+(missing?" · 좌표 없음 "+missing.toLocaleString()+"곳(목록에만 표시)":"")+" · 초록=대기 없음, 주황=대기 있음, 회색=직장·협동(대기 비공개)";
   setTimeout(()=>facilityMap.invalidateSize(),0);
 }
 
