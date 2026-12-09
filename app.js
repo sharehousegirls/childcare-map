@@ -7,6 +7,8 @@ import { formatDataQualityDetails } from "./data-quality.mjs";
 import { formatDataFreshness } from "./data-freshness.mjs";
 import { buildSavedRegionComparison } from "./saved-region-comparison.mjs";
 import { renderGuide } from "./guide-render.mjs";
+import { buildWorkplaceLookup, todayKst } from "./workplace.mjs";
+let wpInfo=buildWorkplaceLookup(null,null,todayKst());
 import { buildRegionTree, matchesSelection, selectionLabel, sidoSelectionValue, dongSelectionValue, parseSelection, sigunguKind, dongKind, groupByKind, regionLevel, shortSidoName } from "./region-picker.mjs";
 
 // Live backend is preferred when configured; otherwise clearly labeled fictional demo.
@@ -148,6 +150,7 @@ function renderFacilities(){
     if(seats.length)lines.push(seats.join(" · "));
     if(statusSel!=="operating"&&f.closedDate)lines.push("폐지일자: "+f.closedDate);
     if(statusSel!=="operating"&&f.status==="휴지")lines.push("휴업 기간: "+(f.pauseBegin||"시작일 미확인")+" ~ "+(f.pauseEnd||"종료일 미확인"));
+    const opn=openInfo(f);if(opn)lines.push("지역개방 모집: "+opn.ages+" · ~"+opn.end+" (아이사랑 "+(wpInfo.openChecked||"")+" 기준)");
     const info=document.createElement("p");info.textContent=lines.join("\n");details.append(info);
     if(Array.isArray(f.ages)&&f.ages.some(v=>v!=null)){
       const labels=["0세","1세","2세","3세","4세","5세","6세+"];
@@ -168,6 +171,7 @@ function renderFacilities(){
     if(facilityId)save.dataset.saveFacility=facilityId;else save.title="시설 고유 ID가 없어 저장할 수 없습니다.";
     const head=document.createElement("div");head.className="facility-head";
     const actions=document.createElement("div");actions.className="facility-actions";actions.append(badge,save);
+    const op=openInfo(f);if(op){const ob=document.createElement("span");ob.className="status-pill status-open";ob.textContent="지역개방 모집 중";ob.title="재직자가 아니어도 지역 주민이 신청할 수 있도록 모집 중입니다.";heading.append(" ",ob);}
     if(isEmployerType(f)){const wp=document.createElement("span");wp.className="status-pill status-workplace";wp.textContent="직장·재직자 어린이집";wp.title="회사·기관이 소속 근로자를 위해 설치한 어린이집입니다. 재직자가 아니어도 접수할 수 있는 곳이 있으니 어린이집에 문의하세요.";heading.append(" ",wp);}
     if(statusSel!=="operating"&&f.status&&f.status!=="정상"){const st=document.createElement("span");st.className="status-pill status-"+(f.status==="휴지"?"pause":"other");st.textContent=f.status==="휴지"?"휴업 중":f.status==="재개"?"운영 재개":f.status==="폐지"?"폐지":f.status;heading.append(" ",st);}
     head.append(heading,actions);card.append(head,details);facilityList.append(card);
@@ -336,7 +340,10 @@ function renderLiveLabels(){
   if(notice){const text=liveData&&liveMeta?.account_note?String(liveMeta.account_note):"";notice.textContent=text;notice.hidden=!text;}
 }
 function waitLabel(f){return f.waiting==null?(isWorkplace(f)?"대기 비공개":"대기 없음"):"대기 "+Number(f.waiting).toLocaleString()+"명";}
-function isEmployerType(f){return f.type==="직장";}
+// 직장·재직자 label follows the 근로복지공단 list (content/workplace-daycares.json); the API type is the fallback until it loads.
+function isEmployerType(f){return wpInfo.workplaceLoaded?Boolean(f.facilityId&&wpInfo.workplace.has(f.facilityId)):f.type==="직장";}
+function openInfo(f){return f.facilityId?wpInfo.open.get(f.facilityId)||null:null;}
+Promise.all(["content/workplace-daycares.json","content/regional-open.json"].map(u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null))).then(([w,o])=>{wpInfo=buildWorkplaceLookup(w,o,todayKst());if(facilities.length)renderFacilities();});
 function renderMap(){
   const mapEl=document.querySelector("#facilityMap"),statusMap=document.querySelector("#mapStatus");
   if(!mapEl)return;
@@ -356,7 +363,7 @@ function renderMap(){
   const placed=rows.filter(f=>Number.isFinite(f.latitude)&&Number.isFinite(f.longitude));
   placed.forEach(f=>{
     const color=isNoWait(f)?"#2e9d5b":f.waiting==null?"#9a9a9a":"#e0663a";
-    const html='<div class="map-popup"><strong>'+escapeHtml(f.name)+'</strong><span>'+(isEmployerType(f)?"직장·재직자 어린이집":escapeHtml(f.type))+' · '+escapeHtml(f.region)+'</span><span>'+escapeHtml(waitLabel(f))+'</span>'
+    const html='<div class="map-popup"><strong>'+escapeHtml(f.name)+'</strong><span>'+(isEmployerType(f)?"직장·재직자 어린이집":escapeHtml(f.type))+(openInfo(f)?" · 지역개방 모집 중":"")+' · '+escapeHtml(f.region)+'</span><span>'+escapeHtml(waitLabel(f))+'</span>'
       +(f.capacity!=null?'<span>정원 '+Number(f.capacity).toLocaleString()+'명'+(f.enrolled!=null?' · 현원 '+Number(f.enrolled).toLocaleString()+'명':'')+'</span>':'')
       +'<span>'+escapeHtml(f.address)+'</span>'+(f.dataDate?'<span>기준일 '+escapeHtml(f.dataDate)+'</span>':'')+'</div>';
     window.L.circleMarker([f.latitude,f.longitude],{radius:9,color:"#fff",weight:2,fillColor:color,fillOpacity:.9}).bindPopup(html).addTo(markerLayer);
