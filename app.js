@@ -8,6 +8,8 @@ import { formatDataFreshness } from "./data-freshness.mjs";
 import { buildSavedRegionComparison } from "./saved-region-comparison.mjs";
 import { renderGuide } from "./guide-render.mjs";
 import { buildWorkplaceLookup, todayKst } from "./workplace.mjs";
+import { initFeedback } from "./feedback.mjs";
+initFeedback();
 const TYPE_CLASS={"국공립":"public","민간":"private","가정":"home","직장":"work","협동":"coop","사회복지법인":"welfare","법인·단체등":"corp"};
 let wpInfo=buildWorkplaceLookup(null,null,todayKst());
 import { buildRegionTree, matchesSelection, selectionLabel, sidoSelectionValue, dongSelectionValue, parseSelection, sigunguKind, dongKind, groupByKind, regionLevel, shortSidoName } from "./region-picker.mjs";

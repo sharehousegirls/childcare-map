@@ -1,0 +1,5 @@
+{
+  "provider": "web3forms",
+  "note": "Web3Forms access key is public by design: it only routes mail to the owner. Empty key hides the 기능 요청 button.",
+  "access_key": ""
+}
