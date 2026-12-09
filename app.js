@@ -8,6 +8,7 @@ import { formatDataFreshness } from "./data-freshness.mjs";
 import { buildSavedRegionComparison } from "./saved-region-comparison.mjs";
 import { renderGuide } from "./guide-render.mjs";
 import { buildWorkplaceLookup, todayKst } from "./workplace.mjs";
+const TYPE_CLASS={"국공립":"public","민간":"private","가정":"home","직장":"work","협동":"coop","사회복지법인":"welfare","법인·단체등":"corp"};
 let wpInfo=buildWorkplaceLookup(null,null,todayKst());
 import { buildRegionTree, matchesSelection, selectionLabel, sidoSelectionValue, dongSelectionValue, parseSelection, sigunguKind, dongKind, groupByKind, regionLevel, shortSidoName } from "./region-picker.mjs";
 
@@ -170,7 +171,8 @@ function renderFacilities(){
     save.setAttribute("aria-label",isSaved?heading.textContent+" 관심 시설 저장됨":heading.textContent+" 관심 시설 저장");
     if(facilityId)save.dataset.saveFacility=facilityId;else save.title="시설 고유 ID가 없어 저장할 수 없습니다.";
     const head=document.createElement("div");head.className="facility-head";
-    const actions=document.createElement("div");actions.className="facility-actions";actions.append(badge,save);
+    const typeChip=document.createElement("span");typeChip.className="type-chip type-"+(TYPE_CLASS[f.type]||"other");typeChip.textContent=f.type||"유형 미상";
+    const actions=document.createElement("div");actions.className="facility-actions";actions.append(typeChip,badge,save);
     const op=openInfo(f);if(op){const ob=document.createElement("span");ob.className="status-pill status-open";ob.textContent="지역개방 모집 중";ob.title="재직자가 아니어도 지역 주민이 신청할 수 있도록 모집 중입니다.";heading.append(" ",ob);}
     if(isEmployerType(f)){const wp=document.createElement("span");wp.className="status-pill status-workplace";wp.textContent="직장·재직자 어린이집";wp.title="회사·기관이 소속 근로자를 위해 설치한 어린이집입니다. 재직자가 아니어도 접수할 수 있는 곳이 있으니 어린이집에 문의하세요.";heading.append(" ",wp);}
     if(statusSel!=="operating"&&f.status&&f.status!=="정상"){const st=document.createElement("span");st.className="status-pill status-"+(f.status==="휴지"?"pause":"other");st.textContent=f.status==="휴지"?"휴업 중":f.status==="재개"?"운영 재개":f.status==="폐지"?"폐지":f.status;heading.append(" ",st);}
