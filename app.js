@@ -8,6 +8,7 @@ import { formatDataFreshness } from "./data-freshness.mjs";
 import { buildSavedRegionComparison } from "./saved-region-comparison.mjs";
 import { renderGuide } from "./guide-render.mjs";
 import { buildWorkplaceLookup, todayKst } from "./workplace.mjs";
+import { naverMapUrl, kakaoMapUrl } from "./maplinks.mjs";
 import { initFeedback } from "./feedback.mjs";
 initFeedback();
 const TYPE_CLASS={"국공립":"public","민간":"private","가정":"home","직장":"work","협동":"coop","사회복지법인":"welfare","법인·단체등":"corp"};
@@ -147,7 +148,12 @@ function renderFacilities(){
     const card=document.createElement("article");card.className="facility-card";
     if(f.facilityId)card.dataset.facilityId=String(f.facilityId);
     const details=document.createElement("div");details.className="facility-details";
-    const heading=document.createElement("h3");heading.textContent=f.name||"이름 미확인 시설";
+    const heading=document.createElement("h3");
+    const nameBtn=document.createElement("button");nameBtn.type="button";nameBtn.className="facility-name";nameBtn.textContent=f.name||"이름 미확인 시설";nameBtn.setAttribute("aria-expanded","false");nameBtn.title="지도 앱에서 보기";
+    heading.append(nameBtn);
+    const mapLinks=document.createElement("div");mapLinks.className="map-links";mapLinks.hidden=true;
+    for(const [label,href,cls] of [["네이버 지도",naverMapUrl(f),"naver"],["카카오맵",kakaoMapUrl(f),"kakao"]]){const a=document.createElement("a");a.href=href;a.target="_blank";a.rel="noopener noreferrer";a.className="map-link "+cls;a.textContent=label+" ↗";mapLinks.append(a);}
+    nameBtn.addEventListener("click",()=>{mapLinks.hidden=!mapLinks.hidden;nameBtn.setAttribute("aria-expanded",String(!mapLinks.hidden));});
     const lines=[(nearby&&f._distanceKm!=null?"📍 "+formatKm(f._distanceKm)+" · ":"")+String(f.region||"지역 미확인")+" · "+String(f.type||"유형 미확인"),String(f.address||"주소 미확인")];
     const seats=[];if(f.capacity!=null)seats.push("정원 "+Number(f.capacity).toLocaleString()+"명");if(f.enrolled!=null)seats.push("현원 "+Number(f.enrolled).toLocaleString()+"명");
     if(seats.length)lines.push(seats.join(" · "));
@@ -178,7 +184,7 @@ function renderFacilities(){
     const op=openInfo(f);if(op){const ob=document.createElement("span");ob.className="status-pill status-open";ob.textContent="지역개방 모집 중";ob.title="재직자가 아니어도 지역 주민이 신청할 수 있도록 모집 중입니다.";heading.append(" ",ob);}
     if(isEmployerType(f)){const wp=document.createElement("span");wp.className="status-pill status-workplace";wp.textContent="직장·재직자 어린이집";wp.title="회사·기관이 소속 근로자를 위해 설치한 어린이집입니다. 재직자가 아니어도 접수할 수 있는 곳이 있으니 어린이집에 문의하세요.";heading.append(" ",wp);}
     if(statusSel!=="operating"&&f.status&&f.status!=="정상"){const st=document.createElement("span");st.className="status-pill status-"+(f.status==="휴지"?"pause":"other");st.textContent=f.status==="휴지"?"휴업 중":f.status==="재개"?"운영 재개":f.status==="폐지"?"폐지":f.status;heading.append(" ",st);}
-    head.append(heading,actions);card.append(head,details);facilityList.append(card);
+    head.append(heading,actions);card.append(head,mapLinks,details);facilityList.append(card);
   });
   if(total>LIMIT){const more=document.createElement("p");more.className="empty";more.textContent="총 "+total.toLocaleString()+"곳 중 "+LIMIT+"곳만 표시합니다. 지역을 선택하거나 시설명으로 검색하세요.";facilityList.append(more);}
 }function render(){
