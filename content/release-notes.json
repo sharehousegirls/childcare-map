@@ -40,14 +40,6 @@
       "updated": "2026-12-09",
       "request": "",
       "change": "근로복지공단 목록 기준으로 직장·재직자 어린이집을 표시하고, 아이사랑 지역개방 모집 중인 곳을 따로 표시합니다."
-    },
-    {
-      "title": "새 주소로 이전",
-      "status": "done",
-      "requested": "",
-      "updated": "2026-12-09",
-      "request": "",
-      "change": "사이트 주소가 childcare-map.korea-data.workers.dev로 바뀌었습니다."
     }
   ]
 }
