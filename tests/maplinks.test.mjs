@@ -22,3 +22,12 @@ test("kakao falls back to search without valid coordinates", () => {
 test("commas in names do not break the kakao pin link", () => {
   assert.ok(!decodeURIComponent(kakaoMapUrl({ ...f, name: "A,B" }).split("/link/map/")[1]).startsWith("A,B"));
 });
+
+import { naverAppUrl, kakaoAppUrl, isPhone } from "../maplinks.mjs";
+test("app deep links and phone detection", () => {
+  assert.match(naverAppUrl(f, "site"), /^nmap:\/\/search\?query=.+&appname=site$/);
+  assert.match(kakaoAppUrl(f), /^kakaomap:\/\/search\?q=.+&p=37\.76,128\.9$/);
+  assert.match(kakaoAppUrl({ ...f, latitude: null }), /^kakaomap:\/\/search\?q=[^&]+$/);
+  assert.equal(isPhone("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)"), true);
+  assert.equal(isPhone("Mozilla/5.0 (Windows NT 10.0)"), false);
+});
