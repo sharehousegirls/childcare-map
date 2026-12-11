@@ -8,7 +8,7 @@ import { formatDataFreshness } from "./data-freshness.mjs";
 import { buildSavedRegionComparison } from "./saved-region-comparison.mjs";
 import { renderGuide } from "./guide-render.mjs";
 import { buildWorkplaceLookup, todayKst } from "./workplace.mjs";
-import { naverMapUrl, kakaoMapUrl } from "./maplinks.mjs";
+import { naverMapUrl, kakaoMapUrl, naverAppUrl, kakaoAppUrl, isPhone } from "./maplinks.mjs";
 import { initFeedback } from "./feedback.mjs";
 initFeedback();
 const TYPE_CLASS={"국공립":"public","민간":"private","가정":"home","직장":"work","협동":"coop","사회복지법인":"welfare","법인·단체등":"corp"};
@@ -148,12 +148,15 @@ function renderFacilities(){
     const card=document.createElement("article");card.className="facility-card";
     if(f.facilityId)card.dataset.facilityId=String(f.facilityId);
     const details=document.createElement("div");details.className="facility-details";
-    const heading=document.createElement("h3");
-    const nameBtn=document.createElement("button");nameBtn.type="button";nameBtn.className="facility-name";nameBtn.textContent=f.name||"이름 미확인 시설";nameBtn.setAttribute("aria-expanded","false");nameBtn.title="지도 앱에서 보기";
-    heading.append(nameBtn);
-    const mapLinks=document.createElement("div");mapLinks.className="map-links";mapLinks.hidden=true;
-    for(const [label,href,cls] of [["네이버 지도",naverMapUrl(f),"naver"],["카카오맵",kakaoMapUrl(f),"kakao"]]){const a=document.createElement("a");a.href=href;a.target="_blank";a.rel="noopener noreferrer";a.className="map-link "+cls;a.textContent=label+" ↗";mapLinks.append(a);}
-    nameBtn.addEventListener("click",()=>{mapLinks.hidden=!mapLinks.hidden;nameBtn.setAttribute("aria-expanded",String(!mapLinks.hidden));});
+    const heading=document.createElement("h3");heading.textContent=f.name||"이름 미확인 시설";
+    const mapLinks=document.createElement("div");mapLinks.className="map-links";
+    for(const [label,web,app,cls] of [["네이버 지도",naverMapUrl(f),naverAppUrl(f,location.hostname),"naver"],["카카오맵",kakaoMapUrl(f),kakaoAppUrl(f),"kakao"]]){
+      const a=document.createElement("a");a.href=web;a.target="_blank";a.rel="noopener noreferrer";a.className="map-link "+cls;a.title=label+"에서 보기";
+      const ic=document.createElement("span");ic.className="map-ico";ic.setAttribute("aria-hidden","true");
+      a.append(ic,document.createTextNode(label));
+      a.addEventListener("click",ev=>{if(!isPhone(navigator.userAgent))return;ev.preventDefault();openApp(app,web);});
+      mapLinks.append(a);
+    }
     const lines=[(nearby&&f._distanceKm!=null?"📍 "+formatKm(f._distanceKm)+" · ":"")+String(f.region||"지역 미확인")+" · "+String(f.type||"유형 미확인"),String(f.address||"주소 미확인")];
     const seats=[];if(f.capacity!=null)seats.push("정원 "+Number(f.capacity).toLocaleString()+"명");if(f.enrolled!=null)seats.push("현원 "+Number(f.enrolled).toLocaleString()+"명");
     if(seats.length)lines.push(seats.join(" · "));
@@ -184,7 +187,7 @@ function renderFacilities(){
     const op=openInfo(f);if(op){const ob=document.createElement("span");ob.className="status-pill status-open";ob.textContent="지역개방 모집 중";ob.title="재직자가 아니어도 지역 주민이 신청할 수 있도록 모집 중입니다.";heading.append(" ",ob);}
     if(isEmployerType(f)){const wp=document.createElement("span");wp.className="status-pill status-workplace";wp.textContent="직장·재직자 어린이집";wp.title="회사·기관이 소속 근로자를 위해 설치한 어린이집입니다. 재직자가 아니어도 접수할 수 있는 곳이 있으니 어린이집에 문의하세요.";heading.append(" ",wp);}
     if(statusSel!=="operating"&&f.status&&f.status!=="정상"){const st=document.createElement("span");st.className="status-pill status-"+(f.status==="휴지"?"pause":"other");st.textContent=f.status==="휴지"?"휴업 중":f.status==="재개"?"운영 재개":f.status==="폐지"?"폐지":f.status;heading.append(" ",st);}
-    head.append(heading,actions);card.append(head,mapLinks,details);facilityList.append(card);
+    const titleBox=document.createElement("div");titleBox.className="facility-title";titleBox.append(heading,mapLinks);head.append(titleBox,actions);card.append(head,details);facilityList.append(card);
   });
   if(total>LIMIT){const more=document.createElement("p");more.className="empty";more.textContent="총 "+total.toLocaleString()+"곳 중 "+LIMIT+"곳만 표시합니다. 지역을 선택하거나 시설명으로 검색하세요.";facilityList.append(more);}
 }function render(){
@@ -351,6 +354,13 @@ function renderLiveLabels(){
 }
 function waitLabel(f){return f.waiting==null?(isWorkplace(f)?"대기 비공개":"대기 없음"):"대기 "+Number(f.waiting).toLocaleString()+"명";}
 // 직장·재직자 label follows the 근로복지공단 list (content/workplace-daycares.json); the API type is the fallback until it loads.
+// On phones try the map app first; if the page is still visible shortly after, the app is missing, so open the web map.
+function openApp(appUrl,webUrl){
+  let left=false;const onHide=()=>{if(document.hidden)left=true;};
+  document.addEventListener("visibilitychange",onHide);
+  window.location.href=appUrl;
+  setTimeout(()=>{document.removeEventListener("visibilitychange",onHide);if(!left&&!document.hidden)window.location.href=webUrl;},1500);
+}
 function isEmployerType(f){return wpInfo.workplaceLoaded?Boolean(f.facilityId&&wpInfo.workplace.has(f.facilityId)):f.type==="직장";}
 function openInfo(f){return f.facilityId?wpInfo.open.get(f.facilityId)||null:null;}
 Promise.all(["content/workplace-daycares.json","content/regional-open.json"].map(u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null))).then(([w,o])=>{wpInfo=buildWorkplaceLookup(w,o,todayKst());if(facilities.length)renderFacilities();});
