@@ -5,10 +5,11 @@ import { PAGES, currentPage } from "../nav.mjs";
 import { normalizeEntries, formatDate } from "../release-notes.mjs";
 
 test("nav lists the pages and marks the current one", () => {
-  assert.deepEqual(PAGES.map((p) => p.href), ["./", "guide.html", "releases.html", "etc.html"]);
-  assert.equal(currentPage("/guide.html"), "guide.html");
-  assert.equal(currentPage("/"), "./");
-  assert.equal(currentPage("/unknown.html"), "./");
+  assert.deepEqual(PAGES.map((p) => p.href), ["/", "/region/", "/guide.html", "/releases.html", "/etc.html"]);
+  assert.equal(currentPage("/guide.html"), "/guide.html");
+  assert.equal(currentPage("/"), "/");
+  assert.equal(currentPage("/region/11110.html"), "/region/");
+  assert.equal(currentPage("/unknown.html"), "/");
 });
 
 test("release notes file is valid and planned items come first", () => {
