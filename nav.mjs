@@ -1,15 +1,17 @@
 // Side panel for moving between pages. Injected into every page's top bar.
 export const PAGES = [
-  { href: "./", label: "어린이집 지도", desc: "지역별 입소 대기 현황", icon: "🗺️" },
-  { href: "guide.html", label: "입소·서비스 안내", desc: "우선순위·내 순번 확인·유의사항", icon: "📘" },
-  { href: "releases.html", label: "릴리즈 노트", desc: "업데이트와 반영된 기능 요청", icon: "📝" },
-  { href: "etc.html", label: "기타 안내", desc: "정보공시·위반사실 공표", icon: "📎" },
+  { href: "/", label: "어린이집 지도", desc: "지역별 입소 대기 현황", icon: "🗺️" },
+  { href: "/region/", label: "지역별 현황", desc: "시·군·구별 어린이집 목록과 대기", icon: "📍" },
+  { href: "/guide.html", label: "입소·서비스 안내", desc: "우선순위·내 순번 확인·유의사항", icon: "📘" },
+  { href: "/releases.html", label: "릴리즈 노트", desc: "업데이트와 반영된 기능 요청", icon: "📝" },
+  { href: "/etc.html", label: "기타 안내", desc: "정보공시·위반사실 공표", icon: "📎" },
 ];
 
 export function currentPage(pathname) {
-  const file = String(pathname || "").split("/").pop() || "";
-  const hit = PAGES.find((p) => p.href === file);
-  return hit ? hit.href : "./";
+  const path = String(pathname || "/");
+  if (path.startsWith("/region/")) return "/region/";
+  const hit = PAGES.find((p) => p.href !== "/" && p.href !== "/region/" && path.endsWith(p.href));
+  return hit ? hit.href : "/";
 }
 
 export function initNav() {

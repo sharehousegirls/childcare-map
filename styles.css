@@ -231,3 +231,20 @@ a.secondary-button{display:inline-block;text-decoration:none}
 .release-label{font-size:12px;color:var(--muted);font-weight:700}
 .release-change{margin:10px 0 0;color:var(--ink);font-size:14px;line-height:1.6}
 .release-heading{margin-bottom:12px}
+
+.region-page h1.region-title{font-size:26px;margin:8px 0 10px;line-height:1.3}
+.region-page h2{font-size:18px;margin:28px 0 10px}
+.region-lead{color:var(--muted);line-height:1.6;font-size:14px;margin:0 0 12px}
+.crumbs{font-size:13px;color:var(--muted);margin-bottom:14px}.crumbs a{color:var(--accent)}
+.primary-link{display:inline-block;background:var(--accent);color:#fff;font-weight:700;border-radius:10px;padding:10px 14px;font-size:14px}
+.region-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+.region-stats div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.region-stats span{display:block;font-size:12px;color:var(--muted)}.region-stats strong{display:block;font-size:19px;margin-top:4px}
+.region-types,.region-dongs,.region-siblings{color:var(--ink);font-size:14px;line-height:1.9;margin:0}
+.region-siblings a{color:var(--accent);white-space:nowrap}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+.region-table{width:100%;border-collapse:collapse;font-size:13px}
+.region-table th,.region-table td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.region-table thead th{background:#f6f8fc;font-size:12px;color:var(--muted)}
+.region-table tbody th{font-weight:700}
+@media(max-width:620px){.region-stats{grid-template-columns:1fr 1fr}}
