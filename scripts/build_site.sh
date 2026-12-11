@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf dist
 mkdir -p dist/data
-cp index.html etc.html app.js styles.css sitemap.xml robots.txt dist/
+cp index.html etc.html guide.html releases.html app.js styles.css sitemap.xml robots.txt dist/
 cp ./*.mjs dist/
 cp -r assets content dist/
 cp data/index.json data/facilities.json dist/data/

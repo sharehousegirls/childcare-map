@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <script>if(location.hostname==="sharehousegirls.github.io"){location.replace("https://childcare-map.korea-data.workers.dev"+location.pathname.replace(/^\/childcare-map/,"")+location.search+location.hash);}</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="어린이집 지도 업데이트 기록과 반영된 기능 요청">
+  <title>릴리즈 노트 | 어린이집 지도</title>
+  <link rel="stylesheet" href="styles.css?v=20261211-3">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="canonical" href="https://childcare-map.korea-data.workers.dev/releases.html">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark">🏡</span><div><strong>어린이집 지도</strong><small>지역 선택을 위한 데이터</small></div></a>
+  </header>
+  <main>
+    <section class="section" aria-labelledby="releaseTitle">
+      <div class="release-heading"><span class="eyebrow">RELEASE NOTES</span><h2 id="releaseTitle">릴리즈 노트</h2></div>
+      <p class="release-intro">새로 생긴 기능과 바뀐 점, 방문자 기능 요청이 언제 반영됐는지 정리합니다. 원하는 기능은 화면 가장자리 '기능 요청' 버튼으로 보내 주세요.</p>
+      <div id="releaseNotes" class="release-list"><p class="chips-empty">불러오는 중입니다.</p></div>
+    </section>
+  </main>
+  <footer><span>어린이집 지도 · 베타</span><span>공식 정보: 어린이집정보공개포털 · 임신육아종합포털 아이사랑</span></footer>
+  <script type="module">
+    import { renderReleaseNotes } from "./release-notes.mjs?v=20261211-3";
+    import { initNav } from "./nav.mjs?v=20261211-3";
+    import { initFeedback } from "./feedback.mjs?v=20261211-3";
+    initNav(); initFeedback();
+    renderReleaseNotes(document.querySelector("#releaseNotes"));
+  </script>
+</body>
+</html>
