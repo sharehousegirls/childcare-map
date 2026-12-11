@@ -10,6 +10,8 @@ import { renderGuide } from "./guide-render.mjs";
 import { buildWorkplaceLookup, todayKst } from "./workplace.mjs";
 import { naverMapUrl, kakaoMapUrl, naverAppUrl, kakaoAppUrl, isPhone } from "./maplinks.mjs";
 import { initFeedback } from "./feedback.mjs";
+import { initNav } from "./nav.mjs";
+initNav();
 initFeedback();
 const TYPE_CLASS={"국공립":"public","민간":"private","가정":"home","직장":"work","협동":"coop","사회복지법인":"welfare","법인·단체등":"corp"};
 let wpInfo=buildWorkplaceLookup(null,null,todayKst());
@@ -483,7 +485,7 @@ document.querySelector("#changeRegion")?.addEventListener("click",()=>scrollToId
 statusFilter?.addEventListener("change",()=>{focusedFacilityId=null;renderFacilities();});
 
 // ---- 입소 안내: content/admission-guide.json is managed separately from the code ----
-renderGuide({url:"content/admission-guide.json",box:document.querySelector("#admissionGuide"),title:document.querySelector("#admissionGuideTitle"),reviewed:document.querySelector("#admissionGuideReviewed"),fallback:"입소 안내를 불러오지 못했습니다. 임신육아종합포털 아이사랑(www.childcare.go.kr, 1566-3232)에서 확인하세요."});
+if(document.querySelector("#admissionGuide"))renderGuide({url:"content/admission-guide.json",box:document.querySelector("#admissionGuide"),title:document.querySelector("#admissionGuideTitle"),reviewed:document.querySelector("#admissionGuideReviewed"),fallback:"입소 안내를 불러오지 못했습니다. 임신육아종합포털 아이사랑(www.childcare.go.kr, 1566-3232)에서 확인하세요."});
 
 // ---- 내 주변 어린이집 (geolocation stays in the browser; nothing is stored or sent) ----
 function distanceKm(a,b,c,d){const R=6371,t=Math.PI/180,dl=(c-a)*t,dn=(d-b)*t;const h=Math.sin(dl/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}

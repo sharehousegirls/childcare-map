@@ -1,0 +1,45 @@
+{
+  "note": "기능 요청을 반영하면 requested(요청 날짜), request(요청 내용)를 함께 적습니다. 운영자 개선은 requested를 비웁니다. status: done | planned",
+  "entries": [
+    {
+      "title": "여러 조건으로 함께 거르기",
+      "status": "planned",
+      "requested": "2026-12-09",
+      "updated": "",
+      "request": "필터에 여러 필터를 추가했으면 좋겠어요",
+      "change": "검토 중입니다."
+    },
+    {
+      "title": "네이버 지도·카카오맵 바로가기",
+      "status": "done",
+      "requested": "2026-12-10",
+      "updated": "2026-12-11",
+      "request": "어린이집 이름을 누르면, 네이버 지도로 연결되면 좋겠어요",
+      "change": "어린이집 이름 아래 네이버 지도·카카오맵 버튼을 넣었습니다. 휴대폰에서는 지도 앱으로 바로 열립니다."
+    },
+    {
+      "title": "기능 요청 버튼",
+      "status": "done",
+      "requested": "",
+      "updated": "2026-12-09",
+      "request": "",
+      "change": "화면 가장자리 '기능 요청' 버튼으로 필요한 기능을 보낼 수 있습니다. 보낸 글은 공개되지 않습니다."
+    },
+    {
+      "title": "유형별 색 표시",
+      "status": "done",
+      "requested": "",
+      "updated": "2026-12-09",
+      "request": "",
+      "change": "대기 인원 옆에 국공립·민간·가정·직장 등 유형을 색깔별로 표시합니다."
+    },
+    {
+      "title": "직장·재직자 어린이집, 지역개방 모집 표시",
+      "status": "done",
+      "requested": "",
+      "updated": "2026-12-09",
+      "request": "",
+      "change": "근로복지공단 목록 기준으로 직장·재직자 어린이집을 표시하고, 아이사랑 지역개방 모집 중인 곳을 따로 표시합니다."
+    }
+  ]
+}
