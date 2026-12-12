@@ -54,18 +54,27 @@ export function waitText(f) {
 
 export function summarize(facilities) {
   const types = new Map();
+  const ageFields = ["wait_0", "wait_1", "wait_2", "wait_3", "wait_4", "wait_5", "wait_6_plus"];
+  const ageLabels = ["0세", "1세", "2세", "3세", "4세", "5세", "6세 이상"];
+  const ages = ageFields.map((field, i) => ({ label: ageLabels[i], total: 0, facilities: 0 }));
   let waiting = 0, withWait = 0, noWait = 0, hidden = 0;
   for (const f of facilities) {
     types.set(f.type || "기타", (types.get(f.type || "기타") || 0) + 1);
     if (typeof f.wait_total === "number" && f.wait_total > 0) { waiting += f.wait_total; withWait++; }
     else if (f.wait_total == null && WORKPLACE.has(f.type)) hidden++;
     else noWait++;
+    ageFields.forEach((field, i) => {
+      if (typeof f[field] === "number" && Number.isFinite(f[field]) && f[field] >= 0) {
+        ages[i].total += f[field];
+        ages[i].facilities++;
+      }
+    });
   }
   const typeList = [...types].sort((a, b) => {
     const ia = TYPE_ORDER.indexOf(a[0]), ib = TYPE_ORDER.indexOf(b[0]);
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a[0].localeCompare(b[0], "ko");
   });
-  return { total: facilities.length, waiting, withWait, noWait, hidden, typeList };
+  return { total: facilities.length, waiting, withWait, noWait, hidden, typeList, ages };
 }
 
 function kstDate(iso) {
@@ -116,12 +125,17 @@ export function regionPage(region, facilities, meta, siblings, version) {
   const name = region.name;
   const title = `${name} 어린이집 입소 대기 현황 | 어린이집 지도`;
   const pub = s.typeList.find(([t]) => t === "국공립");
-  const description = `${name} 어린이집 ${s.total}곳의 연령별 입소 대기 인원과 정원·현원${pub ? `, 국공립 ${pub[1]}곳` : ""}. 대기 합계 ${s.waiting.toLocaleString("en-US")}명. ${date} 수집한 공공데이터 기준.`;
+  const description = `${name} 어린이집 ${s.total}곳의 0~5세·6세 이상 연령별 입소 대기 현황, 국공립·민간 등 시설 유형과 정원·현원을 확인하세요. 대기 합계 ${s.waiting.toLocaleString("en-US")}명. ${date} 수집한 공공데이터 기준.`;
   const byDong = new Map();
   for (const f of facilities) { const d = f.dong || "읍·면·동 미확인"; byDong.set(d, (byDong.get(d) || 0) + 1); }
   const sorted = [...facilities].sort((a, b) => String(a.name).localeCompare(String(b.name), "ko"));
   const mapLink = "/?r=" + encodeURIComponent(name);
-  const rows = sorted.map((f) => `        <tr><th scope="row">${esc(f.name)}</th><td>${esc(waitText(f))}</td><td>${esc(f.type)}</td><td>${esc(f.dong || "")}</td><td>${f.capacity ?? "—"} / ${f.enrolled ?? "—"}</td></tr>`).join("\n");
+  const rows = sorted.map((f) => {
+    const ageValues = ["wait_0", "wait_1", "wait_2", "wait_3", "wait_4", "wait_5", "wait_6_plus"]
+      .map((key) => typeof f[key] === "number" && Number.isFinite(f[key]) ? f[key].toLocaleString("en-US") : "—");
+    return `        <tr><th scope="row">${esc(f.name)}</th><td>${esc(waitText(f))}</td><td>${ageValues.join(" / ")}</td><td>${esc(f.type)}</td><td>${esc(f.dong || "")}</td><td>${f.capacity ?? "—"} / ${f.enrolled ?? "—"}</td></tr>`;
+  }).join("\n");
+  const ageSummary = s.ages.map((a) => `<li><strong>${a.label}</strong> ${a.total.toLocaleString("en-US")}명 <span>(값 공개 ${a.facilities}곳)</span></li>`).join("");
   const body = `    <section class="section">
       <nav class="crumbs" aria-label="위치"><a href="/region/">지역별 현황</a> › ${esc(region.district)} › <span aria-current="page">${esc(name.slice(region.district.length).trim())}</span></nav>
       <span class="eyebrow">REGION</span>
@@ -134,17 +148,23 @@ export function regionPage(region, facilities, meta, siblings, version) {
         <div><span>대기 있는 곳</span><strong>${s.withWait}곳</strong></div>
         <div><span>대기 없음</span><strong>${s.noWait}곳</strong></div>
       </div>
+      <h2>연령별 입소 대기 인원</h2>
+      <p class="region-lead">아래 합계는 해당 연령의 대기 인원이 숫자로 공개된 시설만 합산한 값입니다. 괄호 안은 값이 공개된 시설 수이며, 미공개 값은 0명으로 계산하지 않습니다.</p>
+      <ul class="region-age-summary">${ageSummary}</ul>
       <h2>유형별 어린이집</h2>
       <p class="region-types">${s.typeList.map(([t, n]) => `${esc(t)} ${n}곳`).join(" · ")}${s.hidden ? ` (직장·협동 ${s.hidden}곳은 대기 비공개)` : ""}</p>
       <h2>읍·면·동별 어린이집 수</h2>
       <p class="region-dongs">${[...byDong].sort((a, b) => a[0].localeCompare(b[0], "ko")).map(([d, n]) => `${esc(d)} ${n}`).join(" · ")}</p>
       <h2>어린이집 목록</h2>
+      <p class="region-lead">연령별 대기 값은 0세부터 6세 이상 순서입니다. ‘—’는 해당 연령 값이 공개되지 않았음을 뜻하며, 대기 0명과 다릅니다. 전체 대기 인원은 별도 제공 항목입니다.</p>
       <div class="table-wrap"><table class="region-table">
-        <thead><tr><th scope="col">어린이집</th><th scope="col">대기</th><th scope="col">유형</th><th scope="col">읍·면·동</th><th scope="col">정원 / 현원</th></tr></thead>
+        <thead><tr><th scope="col">어린이집</th><th scope="col">전체 대기</th><th scope="col">연령별 대기<br>(0·1·2·3·4·5·6세 이상)</th><th scope="col">유형</th><th scope="col">읍·면·동</th><th scope="col">정원 / 현원</th></tr></thead>
         <tbody>
 ${rows}
         </tbody>
       </table></div>
+      <p class="region-lead">자료 기준일: ${esc(meta.source_data_date || "확인 불가")} · 수집일: ${esc(date || "확인 불가")}.</p>
+      <p class="region-lead">자료 출처: <a href="https://info.childcare.go.kr/" target="_blank" rel="noopener">한국사회보장정보원 어린이집 정보공개포털</a>. 실제 입소 가능 여부와 내 아이의 대기 순번은 해당 어린이집 또는 <a href="https://www.childcare.go.kr/" target="_blank" rel="noopener">임신육아종합포털 아이사랑</a>에서 확인하세요.</p>
       ${siblings.length ? `<h2>${esc(region.district)}의 다른 지역</h2>
       <p class="region-siblings">${siblings.map((x) => `<a href="/region/${x.code}.html">${esc(x.short)}</a>`).join(" · ")}</p>` : ""}
     </section>`;
