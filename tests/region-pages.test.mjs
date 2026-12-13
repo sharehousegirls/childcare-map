@@ -18,10 +18,18 @@ test("wait text follows the site's rules", () => {
   assert.equal(waitText({ wait_total: 0, type: "국공립" }), "대기 없음");
 });
 
-test("summary counts", () => {
-  const s = summarize([{ type: "국공립", wait_total: 3 }, { type: "직장", wait_total: null }, { type: "민간", wait_total: null }]);
+test("summary counts and age-specific waitlists", () => {
+  const s = summarize([
+    { type: "국공립", wait_total: 3, wait_0: 1, wait_1: 2, wait_2: 0 },
+    { type: "직장", wait_total: null, wait_0: null, wait_1: 1 },
+    { type: "민간", wait_total: null, wait_0: 4, wait_1: null },
+  ]);
   assert.deepEqual([s.total, s.waiting, s.withWait, s.noWait, s.hidden], [3, 3, 1, 1, 1]);
   assert.equal(s.typeList[0][0], "국공립");
+  assert.deepEqual(s.ages.slice(0, 2), [
+    { label: "0세", total: 5, facilities: 2 },
+    { label: "1세", total: 3, facilities: 2 },
+  ]);
 });
 
 test("html is escaped", () => {
